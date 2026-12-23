@@ -1207,9 +1207,6 @@
                     if (typeof delta.content === 'string') piece = delta.content;
                     else if (Array.isArray(delta.content)) {
                       piece = delta.content.map(function (c) { return c && (c.text || ''); }).join('');
-                    } else if (typeof delta.reasoning_content === 'string') {
-                      piece = delta.reasoning_content;
-                    }
                   } else if (choice && typeof choice.text === 'string') {
                     piece = choice.text;
                   }
@@ -1234,10 +1231,6 @@
                 out = msg.content.map(function (c) { return c && (c.text || ''); }).join('');
               } else if (typeof msg.reasoning_content === 'string' && msg.reasoning_content.trim()) {
                 out = msg.reasoning_content;
-              }
-            }
-            if (!out && choice && typeof choice.text === 'string') out = choice.text;
-          }
 
           if (!out.trim()) {
             throw new Error('The API returned an empty response. Try toggling Streaming off/on, lowering Max Response Length, or choosing a different model.');
