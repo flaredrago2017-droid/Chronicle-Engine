@@ -1,0 +1,2293 @@
+```html
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f17" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>ChronicleForge</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: #0b0f17;
+      color: #e2e8f0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overscroll-behavior-y: contain;
+    }
+    .prose-story {
+      white-space: pre-wrap;
+      word-break: break-word;
+      line-height: 1.72;
+      font-size: 0.96rem;
+      color: #e5e7eb;
+    }
+    .safe-pb { padding-bottom: env(safe-area-inset-bottom, 0px); }
+    .safe-pt { padding-top: env(safe-area-inset-top, 0px); }
+    input[type="range"] { accent-color: #6366f1; }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #0b0f17; }
+    ::-webkit-scrollbar-thumb { background: #263145; border-radius: 999px; }
+    .hidden-tab { display: none !important; }
+    /* Full-width SillyTavern-style composer expansion */
+    #composerBar {
+      display: flex;
+      align-items: flex-end;
+      gap: 0.45rem;
+    }
+    #composerBar .composer-left-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      flex-shrink: 0;
+    }
+    #composerBar #composerInput {
+      flex: 1 1 0%;
+      min-width: 0;
+      width: 100%;
+    }
+    #composerBar .composer-right-stack {
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body class="bg-[#0b0f17] text-slate-200 flex flex-col h-screen overflow-hidden">
+
+  <!-- Boot Fallback (shown only if fatal JS error occurs) -->
+  <div id="fatalErrorBox" class="hidden fixed inset-0 z-50 bg-[#0b0f17] p-6 flex flex-col items-center justify-center text-center gap-4">
+    <div class="text-red-400 text-lg font-bold">ChronicleForge Safe Mode</div>
+    <p id="fatalErrorText" class="text-xs text-slate-300 max-w-md bg-slate-900 border border-red-500/40 rounded-xl p-4 whitespace-pre-wrap text-left"></p>
+    <button onclick="resetAndReload()" class="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Reset Local Data & Reload</button>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+    <div id="toastText" class="px-4 py-2 rounded-full bg-slate-900/95 border border-indigo-500/50 text-xs font-medium text-white shadow-xl whitespace-nowrap"></div>
+  </div>
+
+  <!-- Generic Modal -->
+  <div id="modalOverlay" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+    <div class="w-full max-w-lg max-h-[88vh] bg-[#131b2b] border border-slate-700/80 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800">
+        <h3 id="modalTitle" class="text-sm font-bold text-white truncate">Dialog</h3>
+        <button id="modalCloseBtn" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white text-sm leading-none">✕</button>
+      </div>
+      <div id="modalBody" class="p-4 overflow-y-auto space-y-3 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT AREA -->
+  <main id="appMain" class="flex-1 flex flex-col overflow-hidden safe-pt">
+
+    <!-- ==================== TAB 1: WRITE ==================== -->
+    <section id="tab-write" class="flex-1 flex flex-col overflow-hidden">
+
+      <!-- View A: Story World Instances Home List -->
+      <div id="writeHomeView" class="flex-1 flex flex-col overflow-hidden">
+        <header class="px-4 pt-3 pb-3 border-b border-slate-800/80 bg-[#0e1522] flex items-center justify-between gap-2 shrink-0">
+          <div class="min-w-0">
+            <h1 class="text-base font-bold text-white tracking-tight">ChronicleForge</h1>
+            <p class="text-[11px] text-slate-400 truncate">Story Worlds · Newest first</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <label for="globalImportInput" class="cursor-pointer px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-semibold">
+              Import
+            </label>
+            <input id="globalImportInput" type="file" accept=".json,application/json" class="hidden" />
+            <button id="btnNewScenarioHome" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow">
+              + New Scenario
+            </button>
+          </div>
+        </header>
+        <div id="instancesList" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+      </div>
+
+      <!-- View B: Active Writing Workspace (SillyTavern-style turn stream) -->
+      <div id="writeWorkspaceView" class="hidden flex-1 flex flex-col overflow-hidden">
+        <!-- Workspace Header -->
+        <header class="px-3 py-2.5 border-b border-slate-800/90 bg-[#0e1522] shrink-0">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <button id="wsBackBtn" class="p-2 -ml-1 rounded-xl hover:bg-slate-800 text-slate-300 text-sm font-bold" title="Back to Story Worlds">←</button>
+              <div class="min-w-0">
+                <h2 id="wsTitle" class="text-sm font-bold text-white truncate">Scenario</h2>
+                <p id="wsSubtitle" class="text-[10px] text-slate-400 truncate">World Template</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button id="wsSaveBtn" class="px-2 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[11px] font-semibold">Save</button>
+              <button id="wsShareTopBtn" class="px-2 py-1.5 rounded-lg bg-sky-500/15 border border-sky-500/40 text-sky-300 text-[11px] font-semibold">Share</button>
+              <button id="wsTransferBtn" class="px-2 py-1.5 rounded-lg bg-indigo-500/15 border border-indigo-500/40 text-indigo-300 text-[11px] font-semibold">Transfer</button>
+              <button id="wsBookBtn" class="px-2 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-semibold">Book</button>
+            </div>
+          </div>
+
+          <!-- Collapsible Settings & Prompts Toggle -->
+          <button id="wsSettingsToggle" class="mt-2 w-full flex items-center justify-between px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs font-semibold text-slate-300 hover:bg-slate-800/80">
+            <span id="wsSettingsToggleLabel">▸ Settings &amp; Prompts</span>
+            <span id="wsSettingsMeta" class="text-[10px] text-slate-500 font-normal">Collapsed</span>
+          </button>
+        </header>
+
+        <!-- Collapsible Settings & Prompts Drawer -->
+        <div id="wsSettingsDrawer" class="hidden max-h-[58vh] overflow-y-auto bg-[#101827] border-b border-slate-800 px-4 py-3 space-y-3 shrink-0">
+          <!-- Persona & Reasoning Effort -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-400 mb-1">Persona (3rd-person lock)</label>
+              <select id="wsPersonaSelect" class="w-full rounded-lg bg-[#0b0f17] border border-slate-700 px-2.5 py-1.5 text-xs text-white"></select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-400 mb-1">Reasoning Effort</label>
+              <select id="wsReasoningSelect" class="w-full rounded-lg bg-[#0b0f17] border border-slate-700 px-2.5 py-1.5 text-xs text-white">
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+                <option value="extreme">Extreme</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Context Size & Max Response Length -->
+          <div class="rounded-xl bg-[#0b0f17] border border-slate-800 p-3 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+                <input id="wsUnlockedCtx" type="checkbox" class="rounded" />
+                <span class="font-semibold">Unlocked Context Size</span>
+              </label>
+              <button id="wsSavePresetBtn" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-semibold">Save Preset</button>
+            </div>
+            <div>
+              <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+                <span>Context Size (tokens)</span>
+                <input id="wsCtxNum" type="number" min="10000" max="200000000" step="1000" class="w-28 text-right rounded bg-slate-900 border border-slate-700 px-2 py-0.5 text-[11px] text-amber-300 font-semibold" />
+              </div>
+              <input id="wsCtxSlider" type="range" min="0" max="1000" step="1" class="w-full h-1.5" style="accent-color:#f59e0b" />
+              <div class="flex justify-between text-[9px] text-slate-500 mt-0.5"><span>10k</span><span>500k</span><span>10M</span><span>200M</span></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 items-end">
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-1">Max Response Length (tokens)</label>
+                <input id="wsMaxResp" type="number" min="128" max="200000" step="128" class="w-full rounded bg-slate-900 border border-slate-700 px-2 py-1 text-xs text-white" />
+              </div>
+              <label class="flex items-center gap-2 text-xs text-slate-300 pb-1.5 cursor-pointer">
+                <input id="wsStreaming" type="checkbox" class="rounded" />
+                <span>Streaming</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Sampler Sliders -->
+          <div id="wsSamplerGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2"></div>
+        </div>
+
+        <!-- Turn Stream -->
+        <div id="chatStream" class="flex-1 overflow-y-auto px-3 py-4 space-y-3"></div>
+
+        <!-- Attachment Preview & Auto-Prepend Indicator -->
+        <div id="composerExtras" class="hidden px-3 py-1.5 bg-[#101827] border-t border-slate-800/80 flex items-center justify-between gap-2 text-[11px] shrink-0">
+          <div id="composerCmdBadge" class="hidden text-amber-300 truncate">✨ Auto-prepend ON</div>
+          <div id="composerAttachBadge" class="hidden flex items-center gap-1.5 text-sky-300">
+            <span id="composerAttachName" class="truncate max-w-[160px]">Image attached</span>
+            <button id="composerAttachClear" class="text-red-400 font-bold">✕</button>
+          </div>
+        </div>
+
+        <!-- Slim Pinned Bottom Composer Bar -->
+        <div class="px-2 py-2 bg-[#0e1522] border-t border-slate-800/90 shrink-0">
+          <div id="composerBar" class="flex items-end gap-1.5">
+            <!-- Left Vertical Icon Stack: Attach (top) → Stars (middle) → Menu (bottom) -->
+            <div class="composer-left-stack">
+              <label for="replyAttachInput" class="cursor-pointer w-9 h-8 flex items-center justify-center rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-300 text-sm shrink-0" title="Attach image to reply">📎</label>
+              <input id="replyAttachInput" type="file" accept="image/*" class="hidden" />
+              <button id="btnBarCmd" class="w-9 h-8 flex items-center justify-center rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-300 text-sm shrink-0" title="Toggle Auto-Prepend Command">✨</button>
+              <button id="btnBarSettings" class="w-9 h-8 flex items-center justify-center rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-300 text-sm shrink-0" title="Toggle Settings">☰</button>
+            </div>
+            <!-- Auto-Expanding Wide Textarea -->
+            <textarea id="composerInput" rows="3" placeholder="Type your reply or direction..." class="flex-1 min-w-0 min-h-[104px] max-h-[55vh] rounded-xl bg-[#0b0f17] border border-slate-700 focus:border-indigo-500 focus:outline-none px-3 py-2 text-sm text-white resize-y leading-relaxed overflow-y-auto"></textarea>
+            <!-- Right Unified Smart Action Button: Send (when text) / Cont. (when empty) / Stop (while streaming) -->
+            <div class="composer-right-stack">
+              <button id="btnBarStop" class="hidden w-12 h-[104px] flex flex-col items-center justify-center gap-1 rounded-xl bg-red-600 hover:bg-red-500 active:scale-95 text-white text-[10px] font-bold shrink-0 shadow" title="Stop Generating">
+                <span class="text-sm leading-none">■</span>
+                <span>Stop</span>
+              </button>
+              <button id="btnBarSend" class="w-12 h-[104px] flex flex-col items-center justify-center gap-1 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white font-bold shrink-0 shadow" title="Send message (or Continue when empty)">
+                <span class="text-base leading-none">➤</span>
+                <span id="btnBarSendSub" class="text-[9px] font-semibold text-indigo-100/90 leading-none">Cont.</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: WORLDS ==================== -->
+    <section id="tab-worlds" class="hidden-tab flex-1 flex flex-col overflow-hidden">
+      <header class="px-4 py-3 border-b border-slate-800 bg-[#0e1522] flex items-center justify-between gap-2 shrink-0">
+        <div class="min-w-0 flex items-center gap-2">
+          <h2 class="text-sm font-bold text-white shrink-0">Worlds</h2>
+          <select id="worldTemplateSelect" class="max-w-[170px] rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-white truncate"></select>
+        </div>
+        <button id="btnNewWorld" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shrink-0">+ World</button>
+      </header>
+      <div class="px-4 pt-2.5 pb-1 shrink-0">
+        <div class="grid grid-cols-4 gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800">
+          <button data-wsub="characters" class="wsub-btn py-2 rounded-lg text-[11px] font-semibold">Characters</button>
+          <button data-wsub="world" class="wsub-btn py-2 rounded-lg text-[11px] font-semibold">The World</button>
+          <button data-wsub="lorebooks" class="wsub-btn py-2 rounded-lg text-[11px] font-semibold">Lorebooks</button>
+          <button data-wsub="extra" class="wsub-btn py-2 rounded-lg text-[11px] font-semibold">Extra</button>
+        </div>
+      </div>
+      <div id="worldsContent" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+    </section>
+
+    <!-- ==================== TAB 3: SCENARIOS ==================== -->
+    <section id="tab-scenarios" class="hidden-tab flex-1 flex flex-col overflow-hidden">
+      <header class="px-4 py-3 border-b border-slate-800 bg-[#0e1522] flex items-center justify-between gap-2 shrink-0">
+        <h2 class="text-sm font-bold text-white">Scenarios &amp; Books</h2>
+        <button id="btnNewScenarioTpl" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">+ Template</button>
+      </header>
+      <div id="scenariosContent" class="flex-1 overflow-y-auto p-4 space-y-4"></div>
+    </section>
+
+    <!-- ==================== TAB 4: IMAGING ==================== -->
+    <section id="tab-imaging" class="hidden-tab flex-1 flex flex-col overflow-hidden">
+      <header class="px-4 py-3 border-b border-slate-800 bg-[#0e1522] shrink-0">
+        <h2 class="text-sm font-bold text-white">Imaging Studio</h2>
+        <p class="text-[11px] text-slate-400">Separate Image API pulling active Scenario cast &amp; state</p>
+      </header>
+      <div id="imagingContent" class="flex-1 overflow-y-auto p-4 space-y-4"></div>
+    </section>
+
+    <!-- ==================== TAB 5: SETTINGS ==================== -->
+    <section id="tab-settings" class="hidden-tab flex-1 flex flex-col overflow-hidden">
+      <header class="px-4 py-3 border-b border-slate-800 bg-[#0e1522] shrink-0">
+        <h2 class="text-sm font-bold text-white">Settings &amp; API Vault</h2>
+        <p class="text-[11px] text-slate-400">Providers, Prompt Tabs, Commands &amp; JSON Backup</p>
+      </header>
+      <div id="settingsContent" class="flex-1 overflow-y-auto p-4 space-y-4"></div>
+    </section>
+
+  </main>
+
+  <!-- BOTTOM NAVIGATION (5 TABS) -->
+  <nav class="bg-[#0e1522] border-t border-slate-800/90 safe-pb shrink-0">
+    <div class="grid grid-cols-5">
+      <button data-tab="write" class="nav-btn flex flex-col items-center justify-center py-2.5 gap-0.5 text-[10px] font-semibold">
+        <span class="text-base leading-none">✍️</span><span>Write</span>
+      </button>
+      <button data-tab="worlds" class="nav-btn flex flex-col items-center justify-center py-2.5 gap-0.5 text-[10px] font-semibold">
+        <span class="text-base leading-none">🌍</span><span>Worlds</span>
+      </button>
+      <button data-tab="scenarios" class="nav-btn flex flex-col items-center justify-center py-2.5 gap-0.5 text-[10px] font-semibold">
+        <span class="text-base leading-none">📖</span><span>Scenarios</span>
+      </button>
+      <button data-tab="imaging" class="nav-btn flex flex-col items-center justify-center py-2.5 gap-0.5 text-[10px] font-semibold">
+        <span class="text-base leading-none">🎨</span><span>Imaging</span>
+      </button>
+      <button data-tab="settings" class="nav-btn flex flex-col items-center justify-center py-2.5 gap-0.5 text-[10px] font-semibold">
+        <span class="text-base leading-none">⚙️</span><span>Settings</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ================= CONSTANTS & DEFAULTS ================= */
+      const DB_NAME = 'ChronicleForgeDB_v1';
+      const DB_STORE = 'appState';
+      const LS_KEY = 'chronicleforge_state_fallback_v1';
+
+      const SAMPLER_DEFS = [
+        { key: 'temperature', label: 'Temperature', min: 0, max: 2, step: 0.01 },
+        { key: 'frequency_penalty', label: 'Frequency Penalty', min: -2, max: 2, step: 0.01 },
+        { key: 'presence_penalty', label: 'Presence Penalty', min: -2, max: 2, step: 0.01 },
+        { key: 'top_k', label: 'Top K', min: 0, max: 200, step: 1 },
+        { key: 'top_p', label: 'Top P', min: 0, max: 1, step: 0.01 },
+        { key: 'repetition_penalty', label: 'Repetition Penalty', min: 0.8, max: 2, step: 0.01 },
+        { key: 'min_p', label: 'Min P', min: 0, max: 1, step: 0.01 },
+        { key: 'top_a', label: 'Top A', min: 0, max: 1, step: 0.01 }
+      ];
+
+      let dbHandle = null;
+      let state = null;
+      let pendingAttachment = null;
+      let loreSearchQuery = '';
+      let apiTestResult = null;
+      let availableModels = [];
+      let toastTimer = null;
+      let expandedLorebookIds = {};
+      let expandedLoreEntryIds = {};
+      let activeAbortController = null;
+      /* ================= UTILITY HELPERS ================= */
+      function uid(prefix) {
+        return (prefix || 'id') + '_' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
+      }
+
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        const txt = document.getElementById('toastText');
+        if (!el || !txt) return;
+        txt.textContent = msg;
+        el.classList.remove('opacity-0');
+        el.classList.add('opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          el.classList.remove('opacity-100');
+          el.classList.add('opacity-0');
+        }, 2400);
+      }
+
+      function openModal(title, html) {
+        const ov = document.getElementById('modalOverlay');
+        const t = document.getElementById('modalTitle');
+        const b = document.getElementById('modalBody');
+        if (!ov || !t || !b) return;
+        t.textContent = title;
+        b.innerHTML = html;
+        ov.classList.remove('hidden');
+      }
+
+      function closeModal() {
+        const ov = document.getElementById('modalOverlay');
+        if (ov) ov.classList.add('hidden');
+      }
+
+      function downloadFile(filename, content, mime) {
+        try {
+          const blob = new Blob([content], { type: mime || 'text/plain;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        } catch (err) {
+          showToast('Download failed: ' + err.message);
+        }
+      }
+
+      function copyToClipboard(text) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast('Copied to clipboard');
+        } catch (err) {
+          showToast('Copy failed');
+        }
+      }
+
+      function shareText(title, text) {
+        const payload = (title ? title + '\n\n' : '') + (text || '');
+        if (navigator.share) {
+          navigator.share({ title: title || 'ChronicleForge Chapter', text: payload }).catch(function () {
+            downloadFile((title || 'chapter').replace(/[^a-z0-9]+/gi, '_') + '.txt', payload, 'text/plain');
+          });
+        } else {
+          downloadFile((title || 'chapter').replace(/[^a-z0-9]+/gi, '_') + '.txt', payload, 'text/plain');
+          showToast('Saved as .txt (Share API unavailable)');
+        }
+      }
+
+      function makeSummary20(text) {
+        const clean = String(text || '').replace(/\s+/g, ' ').trim();
+        if (!clean) return '';
+        const target = Math.max(80, Math.round(clean.length * 0.2));
+        return clean.length <= target ? clean : clean.slice(0, target).trim() + '…';
+      }
+
+      function ctxToSlider(tokens) {
+        const min = Math.log10(10000);
+        const max = Math.log10(200000000);
+        const clamped = Math.max(10000, Math.min(200000000, Number(tokens) || 10000));
+        return Math.round(((Math.log10(clamped) - min) / (max - min)) * 1000);
+      }
+
+      function sliderToCtx(pos) {
+        const min = Math.log10(10000);
+        const max = Math.log10(200000000);
+        const raw = Math.pow(10, min + (Number(pos) / 1000) * (max - min));
+        return Math.round(raw / 1000) * 1000;
+      }
+
+      function scrollChatToBottom() {
+        const fn = function () {
+          const stream = document.getElementById('chatStream');
+          if (stream) stream.scrollTop = stream.scrollHeight;
+        };
+        requestAnimationFrame(fn);
+        setTimeout(fn, 60);
+      }
+
+      /* ================= STORAGE (IndexedDB + localStorage Fallback) ================= */
+      function buildSeedState() {
+        const worldId = uid('world');
+        const charId = uid('char');
+        const instId = uid('inst');
+        const promptId = uid('prm');
+        const tplId = uid('stpl');
+        const lbId = uid('lb');
+        const now = new Date().toISOString();
+
+        return {
+          activeTab: 'write',
+          activeWorldId: worldId,
+          activeInstanceId: null,
+          worldSubTab: 'characters',
+          autoPrependOn: false,
+          wsSettingsOpen: false,
+          textApi: {
+            name: 'OpenRouter',
+            baseUrl: 'https://openrouter.ai/api/v1',
+            apiKey: '',
+            model: 'google/gemini-2.5-flash'
+          },
+          imageApi: {
+            name: 'OpenAI-Compatible Images',
+            baseUrl: 'https://api.openai.com/v1',
+            apiKey: '',
+            model: 'gpt-image-1'
+          },
+          samplers: {
+            unlocked_context: true,
+            context_size: 485435,
+            max_tokens: 4000,
+            streaming: true,
+            temperature: 0.85,
+            frequency_penalty: 0.1,
+            presence_penalty: 0.1,
+            top_k: 40,
+            top_p: 0.95,
+            repetition_penalty: 1.05,
+            min_p: 0.05,
+            top_a: 0,
+            reasoning_effort: 'medium'
+          },
+          promptTabs: [
+            {
+              id: promptId,
+              name: 'Novel Narrator',
+              content: 'Write in vivid third-person past tense as a published novel. Keep character voices distinct, respect world rules and limits, and never control the user character.'
+            }
+          ],
+          activePromptTabId: promptId,
+          commandTabText: 'Begin with a chapter number and title. Keep pacing grounded and sensory.',
+          worlds: [
+            {
+              id: worldId,
+              name: 'Starter Fantasy World',
+              summary: 'A rain-swept frontier realm where ember-lit towers guard ancient mountain passes.',
+              setting: 'Pine valleys, misty stone harbors, and watchtowers perched along basalt ridges.',
+              powerSystem: 'Runic Lanterns draw warmth from memory shards. Overuse chills the bearer’s hands and drains stamina.',
+              rules: 'Keep magic grounded with clear costs. Third-person novel prose.',
+              characters: [
+                {
+                  id: charId,
+                  name: 'Kaelen Vance',
+                  role: 'Warden Scout',
+                  age: 26,
+                  appearance: 'Dark weathered cloak, silver-streaked hair, carries a cracked amber lantern.',
+                  personality: 'Dry-humored, observant, fiercely loyal, reluctant to boast.',
+                  abilities: 'Tracking, ridge climbing, basic lantern-warding.',
+                  limits: 'Cannot sustain a ward in heavy downpours; distrusts high nobles.',
+                  notes: 'Starter character ready to edit or copy to another world.'
+                }
+              ],
+              extraNotes: [
+                { id: uid('note'), title: 'Tone Note', content: 'Quiet wonder mixed with real frontier danger.' }
+              ]
+            }
+          ],
+          lorebooks: [
+            {
+              id: lbId,
+              name: 'Frontier Atlas Lorebook',
+              enabledWorldIds: [worldId],
+              entries: [
+                {
+                  id: uid('le'),
+                  title: 'Ashfall Watch',
+                  keywords: ['ashfall', 'watch', 'tower', 'beacon'],
+                  category: 'Location',
+                  content: 'The northernmost beacon tower overlooking the Grey Pine Pass. Its oil flame stays lit year-round.'
+                }
+              ]
+            }
+          ],
+          scenarioTemplates: [
+            {
+              id: tplId,
+              worldId: worldId,
+              name: 'Lantern at Dusk',
+              hook: 'A cold rain arrives earlier than forecast as an unmarked courier reaches Ashfall Watch.',
+              openingText: 'Chapter 1: Smoke on the Ridge\n\nRain began tapping against the slate roof of Ashfall Watch long before sunset. Kaelen set the tin kettle aside, squinting through the narrow shutter where fog clung to the pines like torn wool.\n\nDown on the switchback, a single lantern swung twice—fast, then slow. The old warning signal.'
+            }
+          ],
+          instances: [
+            {
+              id: instId,
+              worldId: worldId,
+              name: 'Starter Fantasy World #1',
+              persona: 'Narrator',
+              createdAt: now,
+              updatedAt: now,
+              worldSnapshot: {
+                name: 'Starter Fantasy World',
+                setting: 'Pine valleys, misty stone harbors, and watchtowers perched along basalt ridges.',
+                powerSystem: 'Runic Lanterns draw warmth from memory shards.',
+                rules: 'Keep magic grounded with clear costs.',
+                characters: []
+              },
+              messages: [
+                {
+                  id: uid('msg'),
+                  role: 'ai',
+                  title: 'Chapter 1: Smoke on the Ridge',
+                  text: 'Rain began tapping against the slate roof of Ashfall Watch long before sunset. Kaelen set the tin kettle aside, squinting through the narrow shutter where fog clung to the pines like torn wool.\n\nDown on the switchback, a single lantern swung twice—fast, then slow. The old warning signal.',
+                  summary: 'Rain hits Ashfall Watch early. Kaelen spots a swinging lantern warning signal on the switchback below.',
+                  createdAt: now
+                }
+              ]
+            }
+          ],
+          books: [],
+          imageHistory: []
+        };
+      }
+
+      function initIndexedDB() {
+        return new Promise(function (resolve) {
+          try {
+            if (!window.indexedDB) {
+              resolve(null);
+              return;
+            }
+            const req = window.indexedDB.open(DB_NAME, 1);
+            req.onupgradeneeded = function (ev) {
+              const db = ev.target.result;
+              if (!db.objectStoreNames.contains(DB_STORE)) {
+                db.createObjectStore(DB_STORE);
+              }
+            };
+            req.onsuccess = function (ev) { resolve(ev.target.result); };
+            req.onerror = function () { resolve(null); };
+          } catch (e) {
+            resolve(null);
+          }
+        });
+      }
+
+      function loadState() {
+        return new Promise(function (resolve) {
+          if (dbHandle) {
+            try {
+              const tx = dbHandle.transaction(DB_STORE, 'readonly');
+              const req = tx.objectStore(DB_STORE).get('main');
+              req.onsuccess = function () {
+                if (req.result && req.result.worlds) {
+                  resolve(req.result);
+                } else {
+                  resolve(loadFromLocalStorage());
+                }
+              };
+              req.onerror = function () { resolve(loadFromLocalStorage()); };
+              return;
+            } catch (e) {
+              resolve(loadFromLocalStorage());
+              return;
+            }
+          }
+          resolve(loadFromLocalStorage());
+        });
+      }
+
+      function loadFromLocalStorage() {
+        try {
+          const raw = window.localStorage.getItem(LS_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.worlds) return parsed;
+          }
+        } catch (e) { /* ignore */ }
+        return buildSeedState();
+      }
+
+      function saveState() {
+        try {
+          window.localStorage.setItem(LS_KEY, JSON.stringify(state));
+        } catch (e) { /* ignore quota */ }
+        if (dbHandle) {
+          try {
+            const tx = dbHandle.transaction(DB_STORE, 'readwrite');
+            tx.objectStore(DB_STORE).put(state, 'main');
+          } catch (e) { /* ignore */ }
+        }
+      }
+
+      window.resetAndReload = function () {
+        try { window.localStorage.removeItem(LS_KEY); } catch (e) {}
+        try { if (window.indexedDB) window.indexedDB.deleteDatabase(DB_NAME); } catch (e) {}
+        location.reload();
+      };
+
+      /* ================= GETTERS ================= */
+      function getActiveInstance() {
+        return (state.instances || []).find(function (i) { return i.id === state.activeInstanceId; }) || null;
+      }
+
+      function getActiveWorld() {
+        return (state.worlds || []).find(function (w) { return w.id === state.activeWorldId; }) || state.worlds[0] || null;
+      }
+
+      function getActivePromptTab() {
+        return (state.promptTabs || []).find(function (p) { return p.id === state.activePromptTabId; }) || state.promptTabs[0] || null;
+      }
+
+      /* ================= NAVIGATION ================= */
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        ['write', 'worlds', 'scenarios', 'imaging', 'settings'].forEach(function (t) {
+          const sec = document.getElementById('tab-' + t);
+          if (sec) sec.classList.toggle('hidden-tab', t !== tabName);
+        });
+        document.querySelectorAll('.nav-btn').forEach(function (btn) {
+          const active = btn.dataset.tab === tabName;
+          btn.className = 'nav-btn flex flex-col items-center justify-center py-2.5 gap-0.5 text-[10px] font-semibold ' +
+            (active ? 'text-indigo-400' : 'text-slate-500 hover:text-slate-300');
+        });
+        saveState();
+        if (tabName === 'write') {
+          renderWriteTab();
+          if (state.activeInstanceId) scrollChatToBottom();
+        } else if (tabName === 'worlds') {
+          renderWorldsTab();
+        } else if (tabName === 'scenarios') {
+          renderScenariosTab();
+        } else if (tabName === 'imaging') {
+          renderImagingTab();
+        } else if (tabName === 'settings') {
+          renderSettingsTab();
+        }
+      }
+
+      /* ================= WRITE TAB: HOME + WORKSPACE ================= */
+      function renderWriteTab() {
+        const home = document.getElementById('writeHomeView');
+        const ws = document.getElementById('writeWorkspaceView');
+        if (!home || !ws) return;
+        const inst = getActiveInstance();
+        if (!inst) {
+          home.classList.remove('hidden');
+          ws.classList.add('hidden');
+          renderInstancesList();
+        } else {
+          home.classList.add('hidden');
+          ws.classList.remove('hidden');
+          renderWorkspace();
+        }
+      }
+
+      function renderInstancesList() {
+        const list = document.getElementById('instancesList');
+        if (!list) return;
+        const sorted = (state.instances || []).slice().sort(function (a, b) {
+          return new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0);
+        });
+        if (!sorted.length) {
+          list.innerHTML = '<div class="text-center py-12 text-xs text-slate-500 border border-dashed border-slate-800 rounded-2xl">No story worlds yet. Tap <strong>+ New Scenario</strong> or <strong>Import</strong>.</div>';
+          return;
+        }
+        list.innerHTML = sorted.map(function (inst) {
+          const chCount = (inst.messages || []).filter(function (m) { return m.role === 'ai'; }).length;
+          const lastMsg = (inst.messages || [])[inst.messages.length - 1];
+          const preview = lastMsg ? lastMsg.text.slice(0, 120) : 'Empty story — tap to begin.';
+          const dt = inst.updatedAt ? new Date(inst.updatedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+          return '<div class="rounded-2xl bg-[#141d2e] border border-slate-800 hover:border-indigo-500/50 p-3.5 transition cursor-pointer" data-open-inst="' + escapeHtml(inst.id) + '">' +
+            '<div class="flex items-start justify-between gap-2">' +
+              '<div class="min-w-0">' +
+                '<h3 class="text-sm font-bold text-white truncate">' + escapeHtml(inst.name) + '</h3>' +
+                '<p class="text-[10px] text-slate-400">' + chCount + ' chapter' + (chCount === 1 ? '' : 's') + (dt ? ' · ' + escapeHtml(dt) : '') + '</p>' +
+              '</div>' +
+              '<button class="inst-menu-btn px-2 py-1 rounded-lg hover:bg-slate-800 text-slate-400 text-sm leading-none" data-inst-menu="' + escapeHtml(inst.id) + '">⋮</button>' +
+            '</div>' +
+            '<p class="mt-2 text-xs text-slate-300/85 line-clamp-2">' + escapeHtml(preview) + '</p>' +
+          '</div>';
+        }).join('');
+
+        list.querySelectorAll('[data-open-inst]').forEach(function (card) {
+          card.addEventListener('click', function (e) {
+            if (e.target.closest('.inst-menu-btn')) return;
+            state.activeInstanceId = card.dataset.openInst;
+            state.wsSettingsOpen = false;
+            saveState();
+            renderWriteTab();
+            scrollChatToBottom();
+          });
+        });
+        list.querySelectorAll('.inst-menu-btn').forEach(function (btn) {
+          btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            openInstanceMenu(btn.dataset.instMenu);
+          });
+        });
+      }
+
+      function openInstanceMenu(instId) {
+        const inst = (state.instances || []).find(function (i) { return i.id === instId; });
+        if (!inst) return;
+        openModal(inst.name,
+          '<div class="space-y-2">' +
+            '<input id="renameInstInput" type="text" value="' + escapeHtml(inst.name) + '" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />' +
+            '<button id="btnRenameInst" class="w-full py-2 rounded-xl bg-emerald-600 text-white font-semibold">Save Name</button>' +
+            '<button id="btnMenuCompile" class="w-full py-2 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 font-semibold">Compile to Book</button>' +
+            '<button id="btnMenuTransfer" class="w-full py-2 rounded-xl bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 font-semibold">Transfer to Another World</button>' +
+            '<button id="btnMenuDelete" class="w-full py-2 rounded-xl bg-red-500/15 border border-red-500/30 text-red-300 font-semibold">Delete Instance</button>' +
+          '</div>'
+        );
+        document.getElementById('btnRenameInst').addEventListener('click', function () {
+          const v = document.getElementById('renameInstInput').value.trim();
+          if (v) { inst.name = v; inst.updatedAt = new Date().toISOString(); saveState(); closeModal(); renderWriteTab(); showToast('Renamed'); }
+        });
+        document.getElementById('btnMenuCompile').addEventListener('click', function () { closeModal(); compileInstanceToBook(instId); });
+        document.getElementById('btnMenuTransfer').addEventListener('click', function () { closeModal(); openTransferModal(instId); });
+        document.getElementById('btnMenuDelete').addEventListener('click', function () {
+          state.instances = state.instances.filter(function (i) { return i.id !== instId; });
+          if (state.activeInstanceId === instId) state.activeInstanceId = null;
+          saveState(); closeModal(); renderWriteTab(); showToast('Deleted');
+        });
+      }
+
+      function openNewScenarioModal() {
+        const opts = (state.worlds || []).map(function (w) {
+          return '<option value="' + escapeHtml(w.id) + '">' + escapeHtml(w.name) + '</option>';
+        }).join('');
+        openModal('New Scenario Instance',
+          '<div class="space-y-2.5">' +
+            '<label class="block text-[11px] text-slate-400">Clone from World Template</label>' +
+            '<select id="nsWorldSel" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white">' + opts + '</select>' +
+            '<label class="block text-[11px] text-slate-400">Custom Title (optional)</label>' +
+            '<input id="nsTitleInput" type="text" placeholder="Leave blank for auto-number (#2, #3...)" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />' +
+            '<button id="nsCreateBtn" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold">Create Story Instance</button>' +
+          '</div>'
+        );
+        document.getElementById('nsCreateBtn').addEventListener('click', function () {
+          const wid = document.getElementById('nsWorldSel').value;
+          const world = state.worlds.find(function (w) { return w.id === wid; });
+          if (!world) return;
+          const existingCount = state.instances.filter(function (i) { return i.worldId === wid; }).length;
+          const customTitle = document.getElementById('nsTitleInput').value.trim();
+          const now = new Date().toISOString();
+          const inst = {
+            id: uid('inst'),
+            worldId: world.id,
+            name: customTitle || (world.name + ' #' + (existingCount + 1)),
+            persona: 'Narrator',
+            createdAt: now,
+            updatedAt: now,
+            worldSnapshot: JSON.parse(JSON.stringify(world)),
+            messages: []
+          };
+          state.instances.push(inst);
+          state.activeInstanceId = inst.id;
+          state.wsSettingsOpen = false;
+          saveState();
+          closeModal();
+          switchTab('write');
+          showToast('Created ' + inst.name);
+        });
+      }
+
+      /* ================= WORKSPACE RENDER ================= */
+      function renderWorkspace() {
+        const inst = getActiveInstance();
+        if (!inst) return;
+        document.getElementById('wsTitle').textContent = inst.name;
+        document.getElementById('wsSubtitle').textContent = (inst.worldSnapshot && inst.worldSnapshot.name) || 'World Instance';
+
+        const drawer = document.getElementById('wsSettingsDrawer');
+        const label = document.getElementById('wsSettingsToggleLabel');
+        const meta = document.getElementById('wsSettingsMeta');
+        if (state.wsSettingsOpen) {
+          drawer.classList.remove('hidden');
+          label.textContent = '▾ Settings & Prompts';
+          meta.textContent = 'Tap to hide';
+        } else {
+          drawer.classList.add('hidden');
+          label.textContent = '▸ Settings & Prompts';
+          meta.textContent = 'Collapsed';
+        }
+
+        // Persona dropdown
+        const pSel = document.getElementById('wsPersonaSelect');
+        const w = state.worlds.find(function (x) { return x.id === inst.worldId; }) || inst.worldSnapshot || {};
+        const chars = w.characters || [];
+        pSel.innerHTML = '<option value="Narrator">Narrator (3rd Person)</option>' +
+          chars.map(function (c) {
+            return '<option value="' + escapeHtml(c.name) + '">' + escapeHtml(c.name) + ' (3rd Person)</option>';
+          }).join('');
+        pSel.value = inst.persona || 'Narrator';
+
+        document.getElementById('wsReasoningSelect').value = state.samplers.reasoning_effort || 'medium';
+        document.getElementById('wsUnlockedCtx').checked = !!state.samplers.unlocked_context;
+        document.getElementById('wsCtxNum').value = state.samplers.context_size || 485435;
+        document.getElementById('wsCtxSlider').value = ctxToSlider(state.samplers.context_size || 485435);
+        document.getElementById('wsMaxResp').value = state.samplers.max_tokens || 4000;
+        document.getElementById('wsStreaming').checked = !!state.samplers.streaming;
+
+        renderSamplerGrid();
+        renderComposerBadges();
+        renderChatStream();
+      }
+
+      function renderSamplerGrid() {
+        const grid = document.getElementById('wsSamplerGrid');
+        if (!grid) return;
+        grid.innerHTML = SAMPLER_DEFS.map(function (d) {
+          const val = state.samplers[d.key] != null ? state.samplers[d.key] : d.min;
+          return '<div>' +
+            '<div class="flex justify-between items-center text-[10px] text-slate-400 mb-0.5">' +
+              '<span>' + escapeHtml(d.label) + '</span>' +
+              '<input type="number" step="' + d.step + '" min="' + d.min + '" max="' + d.max + '" value="' + val + '" data-snum="' + d.key + '" class="w-16 text-right rounded bg-[#0b0f17] border border-slate-700 px-1.5 py-0.5 text-[10px] text-white" />' +
+            '</div>' +
+            '<input type="range" step="' + d.step + '" min="' + d.min + '" max="' + d.max + '" value="' + val + '" data-sslider="' + d.key + '" class="w-full h-1.5" />' +
+          '</div>';
+        }).join('');
+
+        grid.querySelectorAll('[data-sslider]').forEach(function (sl) {
+          sl.addEventListener('input', function () {
+            const k = sl.dataset.sslider;
+            state.samplers[k] = Number(sl.value);
+            const num = grid.querySelector('[data-snum="' + k + '"]');
+            if (num) num.value = sl.value;
+            saveState();
+          });
+        });
+        grid.querySelectorAll('[data-snum]').forEach(function (num) {
+          num.addEventListener('change', function () {
+            const k = num.dataset.snum;
+            state.samplers[k] = Number(num.value);
+            const sl = grid.querySelector('[data-sslider="' + k + '"]');
+            if (sl) sl.value = num.value;
+            saveState();
+          });
+        });
+      }
+
+      function renderComposerBadges() {
+        const bar = document.getElementById('composerExtras');
+        const cmdB = document.getElementById('composerCmdBadge');
+        const attB = document.getElementById('composerAttachBadge');
+        const attN = document.getElementById('composerAttachName');
+        const cmdBtn = document.getElementById('btnBarCmd');
+        if (cmdBtn) {
+          cmdBtn.className = 'w-9 h-8 flex items-center justify-center rounded-lg text-sm shrink-0 ' + (state.autoPrependOn ? 'bg-amber-500/25 text-amber-300 border border-amber-500/40' : 'bg-slate-800/90 hover:bg-slate-700 text-slate-300');
+        }
+        const showCmd = !!state.autoPrependOn;
+        const showAtt = !!pendingAttachment;
+        bar.classList.toggle('hidden', !showCmd && !showAtt);
+        cmdB.classList.toggle('hidden', !showCmd);
+        attB.classList.toggle('hidden', !showAtt);
+        if (showAtt && attN) attN.textContent = pendingAttachment.name;
+      }
+
+      function renderChatStream() {
+        const inst = getActiveInstance();
+        const stream = document.getElementById('chatStream');
+        if (!inst || !stream) return;
+        const msgs = inst.messages || [];
+        if (!msgs.length) {
+          stream.innerHTML = '<div class="text-center py-14 text-xs text-slate-500">Type your first direction below and tap <strong class="text-indigo-400">➤</strong> to generate Chapter 1.</div>';
+          return;
+        }
+        let lastAiId = null;
+        for (let i = msgs.length - 1; i >= 0; i--) {
+          if (msgs[i].role === 'ai') { lastAiId = msgs[i].id; break; }
+        }
+        stream.innerHTML = msgs.map(function (m) {
+          const isAi = m.role === 'ai';
+          const isLastAi = isAi && m.id === lastAiId;
+          const timeStr = m.createdAt ? new Date(m.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+          if (!isAi) {
+            return '<article class="rounded-2xl bg-[#1a2234] border border-slate-700/70 p-3.5 ml-4">' +
+              '<div class="flex items-center justify-between gap-2 mb-1.5">' +
+                '<span class="text-[11px] font-bold text-indigo-300">You · ' + escapeHtml(inst.persona || 'Narrator') + '</span>' +
+                '<div class="flex items-center gap-1">' +
+                  '<button class="msg-edit-btn px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300" data-msg-edit="' + escapeHtml(m.id) + '">Edit</button>' +
+                  '<button class="msg-del-btn px-2 py-0.5 rounded bg-red-500/15 text-[10px] text-red-300" data-msg-del="' + escapeHtml(m.id) + '">Del</button>' +
+                '</div>' +
+              '</div>' +
+              '<div class="prose-story text-slate-200">' + escapeHtml(m.text) + '</div>' +
+              (m.attachmentName ? '<div class="mt-2 text-[10px] text-sky-300">📎 ' + escapeHtml(m.attachmentName) + '</div>' : '') +
+            '</article>';
+          }
+          return '<article class="rounded-2xl bg-[#121926] border border-slate-800 p-4">' +
+            '<div class="flex items-center justify-between gap-2 mb-2.5">' +
+              '<div class="min-w-0">' +
+                '<div class="text-xs font-bold text-white truncate">' + escapeHtml(m.title || 'Chapter') + '</div>' +
+                '<div class="text-[10px] text-slate-500">' + escapeHtml(timeStr) + '</div>' +
+              '</div>' +
+              '<div class="flex items-center gap-1 shrink-0">' +
+                '<button class="msg-share-btn px-2 py-1 rounded-lg bg-sky-500/15 text-[10px] font-semibold text-sky-300" data-msg-share="' + escapeHtml(m.id) + '">Share</button>' +
+                '<button class="msg-edit-btn px-2 py-1 rounded-lg bg-slate-800 text-[10px] text-slate-300" data-msg-edit="' + escapeHtml(m.id) + '">Edit</button>' +
+                '<button class="msg-del-btn px-2 py-1 rounded-lg bg-red-500/15 text-[10px] text-red-300" data-msg-del="' + escapeHtml(m.id) + '">Del</button>' +
+              '</div>' +
+            '</div>' +
+            (m.summary ? '<details class="mb-3 rounded-xl bg-slate-900/80 border border-slate-800 px-3 py-1.5 text-[11px] text-slate-400"><summary class="cursor-pointer font-medium text-indigo-300">Rolling 20% Summary</summary><p class="mt-1.5 text-slate-300">' + escapeHtml(m.summary) + '</p></details>' : '') +
+            '<div class="prose-story">' + escapeHtml(m.text) + '</div>' +
+            (isLastAi ? '<div class="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between gap-2">' +
+              '<span class="text-[10px] text-slate-500">Latest chapter</span>' +
+              '<div class="flex items-center gap-2">' +
+                '<button class="msg-share-btn px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-500/30 text-[11px] font-semibold text-sky-300" data-msg-share="' + escapeHtml(m.id) + '">↗ Share</button>' +
+                '<button id="btnRegenLast" class="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-[11px] font-semibold text-amber-300">↻ New Generation</button>' +
+              '</div>' +
+            '</div>' : '') +
+          '</article>';
+        }).join('');
+
+        stream.querySelectorAll('.msg-edit-btn').forEach(function (b) {
+          b.addEventListener('click', function () { openEditMessageModal(b.dataset.msgEdit); });
+        });
+        stream.querySelectorAll('.msg-del-btn').forEach(function (b) {
+          b.addEventListener('click', function () {
+            inst.messages = inst.messages.filter(function (x) { return x.id !== b.dataset.msgDel; });
+            inst.updatedAt = new Date().toISOString();
+            saveState(); renderChatStream(); showToast('Deleted turn');
+          });
+        });
+        stream.querySelectorAll('.msg-share-btn').forEach(function (b) {
+          b.addEventListener('click', function () {
+            const msg = inst.messages.find(function (x) { return x.id === b.dataset.msgShare; });
+            if (msg) shareText(msg.title || inst.name, msg.text);
+          });
+        });
+        const regenBtn = document.getElementById('btnRegenLast');
+        if (regenBtn) {
+          regenBtn.addEventListener('click', function () {
+            if (!lastAiId) return;
+            inst.messages = inst.messages.filter(function (x) { return x.id !== lastAiId; });
+            saveState();
+            generateAiTurn('Write a fresh alternative version of the latest chapter.', false);
+          });
+        }
+        scrollChatToBottom();
+      }
+
+      function openEditMessageModal(msgId) {
+        const inst = getActiveInstance();
+        if (!inst) return;
+        const msg = inst.messages.find(function (m) { return m.id === msgId; });
+        if (!msg) return;
+        openModal('Edit ' + (msg.role === 'ai' ? 'Chapter' : 'Reply'),
+          '<div class="space-y-2.5">' +
+            (msg.role === 'ai' ? '<input id="editMsgTitle" type="text" value="' + escapeHtml(msg.title || '') + '" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />' : '') +
+            '<textarea id="editMsgText" rows="10" class="w-full rounded-xl bg-slate-900 border border-slate-700 p-3 text-xs text-white">' + escapeHtml(msg.text) + '</textarea>' +
+            (msg.role === 'ai' ? '<label class="flex items-center gap-2 text-[11px] text-slate-300"><input id="editRefreshSum" type="checkbox" checked /> Refresh 20% rolling summary</label>' : '') +
+            '<button id="btnSaveMsgEdit" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-semibold">Save Changes</button>' +
+          '</div>'
+        );
+        document.getElementById('btnSaveMsgEdit').addEventListener('click', function () {
+          const nt = document.getElementById('editMsgText').value;
+          msg.text = nt;
+          if (msg.role === 'ai') {
+            const titleEl = document.getElementById('editMsgTitle');
+            if (titleEl) msg.title = titleEl.value.trim() || msg.title;
+            const ref = document.getElementById('editRefreshSum');
+            if (ref && ref.checked) msg.summary = makeSummary20(nt);
+          }
+          inst.updatedAt = new Date().toISOString();
+          saveState(); closeModal(); renderChatStream(); showToast('Updated');
+        });
+      }
+
+      /* ================= GENERATION ENGINE ================= */
+      async function handleSendTurn() {
+        const inst = getActiveInstance();
+        const inp = document.getElementById('composerInput');
+        if (!inst || !inp) return;
+        let text = inp.value.trim();
+        if (!text) return;
+        if (state.autoPrependOn && state.commandTabText) {
+          text = '[' + state.commandTabText + ']\n' + text;
+        }
+        const msg = {
+          id: uid('msg'),
+          role: 'user',
+          text: text,
+          attachmentName: pendingAttachment ? pendingAttachment.name : '',
+          createdAt: new Date().toISOString()
+        };
+        inst.messages.push(msg);
+        inst.updatedAt = new Date().toISOString();
+        inp.value = '';
+        inp.style.height = 'auto';
+        pendingAttachment = null;
+        renderComposerBadges();
+        saveState();
+        renderChatStream();
+        await generateAiTurn(text, false);
+      }
+
+      async function generateAiTurn(promptText, isContinue) {
+        const inst = getActiveInstance();
+        if (!inst) return;
+        const chNum = inst.messages.filter(function (m) { return m.role === 'ai'; }).length + (isContinue ? 0 : 1);
+        const apiKey = (state.textApi.apiKey || '').trim();
+        const base = (state.textApi.baseUrl || '').replace(/\/+$/, '');
+        const sendBtn = document.getElementById('btnBarSend');
+        const contBtn = document.getElementById('btnBarContinue');
+        const stopBtn = document.getElementById('btnBarStop');
+        const stream = document.getElementById('chatStream');
+
+        if (!apiKey || !base) {
+          const mockText = isContinue
+            ? '\n\nThe lantern flame steadied against the draft, throwing long amber shadows across the stone floor while the story waited for your API key in Settings.'
+            : 'Chapter ' + chNum + ': Draft Beat\n\n(No API key configured yet — add your key in Settings → API Vault to generate live chapters.)\n\nResponding to: ' + promptText.slice(0, 180);
+          if (isContinue && inst.messages.length && inst.messages[inst.messages.length - 1].role === 'ai') {
+            const last = inst.messages[inst.messages.length - 1];
+            last.text += mockText;
+            last.summary = makeSummary20(last.text);
+          } else {
+            inst.messages.push({
+              id: uid('msg'),
+              role: 'ai',
+              title: 'Chapter ' + chNum + ': Draft Beat',
+              text: mockText,
+              summary: makeSummary20(mockText),
+              createdAt: new Date().toISOString()
+            });
+          }
+          inst.updatedAt = new Date().toISOString();
+          saveState();
+          renderChatStream();
+          return;
+        }
+
+        // Remove any previous error bubble before retrying
+        const oldErr = document.getElementById('apiErrorCard');
+        if (oldErr) oldErr.remove();
+
+        // Cancel any lingering request and create a new AbortController
+        if (activeAbortController) {
+          try { activeAbortController.abort(); } catch (e) {}
+        }
+        activeAbortController = new AbortController();
+
+        const useStream = !!state.samplers.streaming;
+
+        // Prepare live target message object for streaming
+        let targetMsg = null;
+        let basePrefixText = '';
+        if (isContinue && inst.messages.length && inst.messages[inst.messages.length - 1].role === 'ai') {
+          targetMsg = inst.messages[inst.messages.length - 1];
+          basePrefixText = targetMsg.text + '\n\n';
+        } else {
+          targetMsg = {
+            id: uid('msg'),
+            role: 'ai',
+            title: 'Chapter ' + chNum,
+            text: '',
+            summary: '',
+            createdAt: new Date().toISOString()
+          };
+          inst.messages.push(targetMsg);
+        }
+
+        // Show visible live card in the chat stream
+        let loadingEl = document.getElementById('generatingCard');
+        if (!loadingEl && stream) {
+          loadingEl = document.createElement('article');
+          loadingEl.id = 'generatingCard';
+          loadingEl.className = 'rounded-2xl bg-[#121926] border border-indigo-500/50 p-4 space-y-2';
+          loadingEl.innerHTML =
+            '<div class="flex items-center justify-between gap-2">' +
+              '<div class="flex items-center gap-2 text-xs font-bold text-indigo-300">' +
+                '<span class="animate-pulse text-sm">●</span>' +
+                '<span>' + escapeHtml(targetMsg.title || ('Chapter ' + chNum)) + ' · ' + (useStream ? 'Streaming…' : 'Generating…') + '</span>' +
+              '</div>' +
+            '</div>' +
+            '<div id="liveStreamText" class="prose-story text-slate-200 min-h-[1.5rem]">' + escapeHtml(isContinue ? '(Continuing…)' : 'Waiting for first words…') + '</div>';
+          stream.appendChild(loadingEl);
+          scrollChatToBottom();
+        }
+        if (sendBtn) { sendBtn.disabled = true; sendBtn.classList.add('hidden'); }
+        if (contBtn) contBtn.disabled = true;
+        if (stopBtn) stopBtn.classList.remove('hidden');
+
+        try {
+          const mainPrompt = (getActivePromptTab() && getActivePromptTab().content) || 'Write in third-person past tense.';
+          const summaries = inst.messages
+            .filter(function (m) { return m.role === 'ai' && m.id !== targetMsg.id && m.summary; })
+            .map(function (m) { return (m.title || 'Chapter') + ': ' + m.summary; })
+            .join('\n');
+          const systemMsg = mainPrompt + '\nPersona: ' + (inst.persona || 'Narrator') + ' (strict third-person).\nWorld: ' + ((inst.worldSnapshot && inst.worldSnapshot.name) || '') + '\nSummaries so far:\n' + summaries;
+
+          const res = await fetch(base + '/chat/completions', {
+            method: 'POST',
+            signal: activeAbortController.signal,
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ' + apiKey
+            },
+            body: JSON.stringify({
+              model: state.textApi.model || 'google/gemini-2.5-flash',
+              stream: useStream,
+              messages: [
+                { role: 'system', content: systemMsg },
+                { role: 'user', content: isContinue ? 'Continue the previous chapter smoothly from where it stopped.' : promptText }
+              ],
+              max_tokens: Number(state.samplers.max_tokens) || 4000,
+              temperature: Number(state.samplers.temperature),
+              frequency_penalty: Number(state.samplers.frequency_penalty),
+              presence_penalty: Number(state.samplers.presence_penalty),
+              top_p: Number(state.samplers.top_p)
+            })
+          });
+
+          if (!res.ok) {
+            let detail = '';
+            try { detail = await res.text(); } catch (e) {}
+            throw new Error('HTTP ' + res.status + (detail ? ' — ' + detail.slice(0, 260) : ''));
+          }
+
+          let out = '';
+          const liveEl = document.getElementById('liveStreamText');
+
+          if (useStream && res.body && res.body.getReader) {
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder('utf-8');
+            let buffer = '';
+            while (true) {
+              const step = await reader.read();
+              if (step.done) break;
+              buffer += decoder.decode(step.value, { stream: true });
+              const lines = buffer.split('\n');
+              buffer = lines.pop() || '';
+              for (let i = 0; i < lines.length; i++) {
+                const line = lines[i].trim();
+                if (!line || !line.startsWith('data:')) continue;
+                const payload = line.slice(5).trim();
+                if (payload === '[DONE]') continue;
+                try {
+                  const json = JSON.parse(payload);
+                  const choice = json && json.choices && json.choices[0];
+                  const delta = choice && choice.delta;
+                  let piece = '';
+                  if (delta) {
+                    if (typeof delta.content === 'string') piece = delta.content;
+                    else if (Array.isArray(delta.content)) {
+                      piece = delta.content.map(function (c) { return c && (c.text || ''); }).join('');
+                    } else if (typeof delta.reasoning_content === 'string') {
+                      piece = delta.reasoning_content;
+                    }
+                  } else if (choice && typeof choice.text === 'string') {
+                    piece = choice.text;
+                  }
+                  if (piece) {
+                    out += piece;
+                    targetMsg.text = basePrefixText + out;
+                    if (liveEl) {
+                      liveEl.textContent = out;
+                      scrollChatToBottom();
+                    }
+                  }
+                } catch (parseErr) { /* skip partial/comment chunk */ }
+              }
+            }
+          } else {
+            const data = await res.json();
+            const choice = data && data.choices && data.choices[0];
+            const msg = choice && choice.message;
+            if (msg) {
+              if (typeof msg.content === 'string' && msg.content.trim()) out = msg.content;
+              else if (Array.isArray(msg.content)) {
+                out = msg.content.map(function (c) { return c && (c.text || ''); }).join('');
+              } else if (typeof msg.reasoning_content === 'string' && msg.reasoning_content.trim()) {
+                out = msg.reasoning_content;
+              }
+            }
+            if (!out && choice && typeof choice.text === 'string') out = choice.text;
+          }
+
+          if (!out.trim()) {
+            throw new Error('The API returned an empty response. Try toggling Streaming off/on, lowering Max Response Length, or choosing a different model.');
+          }
+
+          targetMsg.text = basePrefixText + out;
+          targetMsg.summary = makeSummary20(targetMsg.text);
+          inst.updatedAt = new Date().toISOString();
+          saveState();
+          renderChatStream();
+          showToast('Chapter generated');
+        } catch (err) {
+          if (err && err.name === 'AbortError') {
+            if (targetMsg && targetMsg.text.trim()) {
+              targetMsg.summary = makeSummary20(targetMsg.text);
+              inst.updatedAt = new Date().toISOString();
+              saveState();
+              renderChatStream();
+              showToast('Generation stopped (kept text so far)');
+            } else {
+              inst.messages = inst.messages.filter(function (m) { return m.id !== targetMsg.id; });
+              saveState();
+              renderChatStream();
+              showToast('Generation stopped');
+            }
+          } else {
+            if (!isContinue && !targetMsg.text.trim()) {
+              inst.messages = inst.messages.filter(function (m) { return m.id !== targetMsg.id; });
+              saveState();
+              renderChatStream();
+            }
+            if (loadingEl) loadingEl.remove();
+            if (stream) {
+              const errEl = document.createElement('div');
+              errEl.id = 'apiErrorCard';
+              errEl.className = 'rounded-2xl bg-red-500/15 border border-red-500/40 p-3.5 text-xs text-red-200 whitespace-pre-wrap';
+              errEl.innerHTML = '<div class="font-bold text-red-300 mb-1">Generation failed</div><div>' + escapeHtml(err.message || String(err)) + '</div>';
+              stream.appendChild(errEl);
+              scrollChatToBottom();
+            }
+            showToast('API Error: ' + err.message);
+          }
+        } finally {
+          activeAbortController = null;
+          const g = document.getElementById('generatingCard');
+          if (g) g.remove();
+          if (sendBtn) { sendBtn.disabled = false; sendBtn.classList.remove('hidden'); }
+          if (contBtn) contBtn.disabled = false;
+          if (stopBtn) stopBtn.classList.add('hidden');
+        }
+      }
+
+      /* ================= IMPORT (SillyTavern v2 + chronicle_bundle v1.0) ================= */
+      function handleGlobalImport(ev) {
+        const file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          try {
+            const raw = JSON.parse(e.target.result);
+            const now = new Date().toISOString();
+            let worldName = file.name.replace(/\.json$/i, '');
+            let worldObj = {
+              id: uid('world'),
+              name: worldName,
+              summary: '',
+              setting: '',
+              powerSystem: '',
+              rules: '',
+              characters: [],
+              extraNotes: []
+            };
+            let openingText = '';
+
+            if (raw.format === 'chronicle_bundle' && raw.world) {
+              worldObj.name = raw.world.name || worldName;
+              worldObj.summary = raw.world.summary || '';
+              worldObj.setting = raw.world.setting || '';
+              worldObj.powerSystem = raw.world.power_system || '';
+              worldObj.rules = Array.isArray(raw.world.rules) ? raw.world.rules.join('\n') : (raw.world.rules || '');
+              worldObj.characters = (raw.characters || []).map(function (c) {
+                return {
+                  id: uid('char'),
+                  name: c.name || 'Unnamed',
+                  role: c.role || '',
+                  age: c.age || '',
+                  appearance: c.appearance || '',
+                  personality: c.personality || '',
+                  abilities: c.abilities || '',
+                  limits: c.limits || '',
+                  notes: c.goal || c.notes || ''
+                };
+              });
+              if (Array.isArray(raw.lorebook) && raw.lorebook.length) {
+                state.lorebooks.push({
+                  id: uid('lb'),
+                  name: worldObj.name + ' Lorebook',
+                  enabledWorldIds: [worldObj.id],
+                  entries: raw.lorebook.map(function (l, i) {
+                    return {
+                      id: uid('le'),
+                      title: l.title || ('Entry ' + (i + 1)),
+                      keywords: l.keywords || [],
+                      category: l.category || 'Lore',
+                      content: l.content || ''
+                    };
+                  })
+                });
+              }
+              openingText = (raw.scenario && (raw.scenario.first_mes || raw.scenario.hook)) || '';
+            } else {
+              const d = raw.data || raw;
+              worldObj.name = d.name || worldName;
+              worldObj.summary = d.creator_notes || '';
+              worldObj.setting = d.description || '';
+              worldObj.rules = d.system_prompt || '';
+              worldObj.characters.push({
+                id: uid('char'),
+                name: d.name || 'Main Character',
+                role: 'Imported Card',
+                age: '',
+                appearance: '',
+                personality: d.personality || '',
+                abilities: '',
+                limits: '',
+                notes: d.post_history_instructions || ''
+              });
+              openingText = d.first_mes || d.scenario || '';
+            }
+
+            state.worlds.push(worldObj);
+            state.activeWorldId = worldObj.id;
+
+            const inst = {
+              id: uid('inst'),
+              worldId: worldObj.id,
+              name: worldObj.name + ' #1',
+              persona: 'Narrator',
+              createdAt: now,
+              updatedAt: now,
+              worldSnapshot: JSON.parse(JSON.stringify(worldObj)),
+              messages: openingText ? [{
+                id: uid('msg'),
+                role: 'ai',
+                title: 'Chapter 1',
+                text: openingText,
+                summary: makeSummary20(openingText),
+                createdAt: now
+              }] : []
+            };
+            state.instances.push(inst);
+            state.activeInstanceId = inst.id;
+            saveState();
+            switchTab('write');
+            scrollChatToBottom();
+            showToast('Imported "' + worldObj.name + '"');
+          } catch (err) {
+            showToast('Import error: ' + err.message);
+          }
+        };
+        reader.readAsText(file);
+        ev.target.value = '';
+      }
+
+      /* ================= WORLDS TAB ================= */
+      function isCharacterEntry(entry) {
+        if (!entry) return false;
+        const cat = String(entry.category || '').trim().toLowerCase();
+        if (cat === 'character' || cat === 'char' || cat === 'person' || cat === 'npc') return true;
+        const kw = Array.isArray(entry.keywords) ? entry.keywords.join(' ') : String(entry.keywords || '');
+        if (/\bcharacter\b/i.test(kw)) return true;
+        return false;
+      }
+
+      function syncLoreEntryToCharacters(world, lorebook, entry) {
+        if (!world || !lorebook || !entry) return false;
+        world.characters = world.characters || [];
+        const existingIdx = world.characters.findIndex(function (c) {
+          return c.linkedLorebookId === lorebook.id && c.linkedEntryId === entry.id;
+        });
+
+        if (isCharacterEntry(entry)) {
+          const kwStr = Array.isArray(entry.keywords) ? entry.keywords.join(', ') : String(entry.keywords || '');
+          if (existingIdx >= 0) {
+            const c = world.characters[existingIdx];
+            c.name = entry.title || c.name;
+            c.personality = entry.content || c.personality;
+            c.notes = kwStr ? ('Keywords: ' + kwStr) : (c.notes || '');
+            c.linkedLorebookName = lorebook.name;
+          } else {
+            world.characters.push({
+              id: uid('char'),
+              name: entry.title || 'Unnamed Character',
+              role: 'Lorebook Character',
+              age: '',
+              appearance: '',
+              personality: entry.content || '',
+              abilities: '',
+              limits: '',
+              notes: kwStr ? ('Keywords: ' + kwStr) : '',
+              linkedLorebookId: lorebook.id,
+              linkedLorebookName: lorebook.name,
+              linkedEntryId: entry.id
+            });
+          }
+          return true;
+        }
+        return false;
+      }
+
+      function syncLorebookToWorldCharacters(world, lorebook) {
+        if (!world || !lorebook || !Array.isArray(lorebook.entries)) return 0;
+        let synced = 0;
+        lorebook.entries.forEach(function (entry) {
+          if (syncLoreEntryToCharacters(world, lorebook, entry)) synced++;
+        });
+        return synced;
+      }
+
+      function renderWorldsTab() {
+        const sel = document.getElementById('worldTemplateSelect');
+        if (sel) {
+          sel.innerHTML = (state.worlds || []).map(function (w) {
+            return '<option value="' + escapeHtml(w.id) + '">' + escapeHtml(w.name) + '</option>';
+          }).join('');
+          const aw = getActiveWorld();
+          if (aw) sel.value = aw.id;
+        }
+        document.querySelectorAll('.wsub-btn').forEach(function (btn) {
+          const active = btn.dataset.wsub === state.worldSubTab;
+          btn.className = 'wsub-btn py-2 rounded-lg text-[11px] font-semibold ' + (active ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white');
+        });
+        const world = getActiveWorld();
+        const box = document.getElementById('worldsContent');
+        if (!world || !box) return;
+
+        if (state.worldSubTab === 'characters') {
+          const chars = world.characters || [];
+          box.innerHTML = '<div class="flex items-center justify-between"><span class="text-xs font-bold text-white">Characters (' + chars.length + ')</span><button id="btnAddChar" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold">+ Character</button></div>' +
+            '<div class="space-y-2.5">' + (chars.map(function (c) {
+              const linkedLb = c.linkedLorebookId ? (state.lorebooks || []).find(function (l) { return l.id === c.linkedLorebookId; }) : null;
+              const linkLabel = linkedLb ? linkedLb.name : (c.linkedLorebookName || 'Lorebook');
+              const badgeHtml = c.linkedLorebookId
+                ? '<button class="jump-lore-btn inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] font-semibold hover:bg-emerald-500/25" data-lb-id="' + escapeHtml(c.linkedLorebookId) + '" data-entry-id="' + escapeHtml(c.linkedEntryId || '') + '">📖 Linked: ' + escapeHtml(linkLabel) + '</button>'
+                : '';
+              return '<div class="rounded-2xl bg-[#141d2e] border ' + (c.linkedLorebookId ? 'border-emerald-500/35' : 'border-slate-800') + ' p-3.5 space-y-1.5">' +
+                '<div class="flex items-start justify-between gap-2">' +
+                  '<div class="min-w-0">' +
+                    '<h4 class="text-sm font-bold text-white truncate">' + escapeHtml(c.name) + '</h4>' +
+                    '<p class="text-[11px] text-indigo-300">' + escapeHtml(c.role || 'Character') + '</p>' +
+                    badgeHtml +
+                  '</div>' +
+                  '<button class="char-menu-btn px-2 py-1 rounded-lg hover:bg-slate-800 text-slate-300 text-base leading-none shrink-0" data-char-id="' + escapeHtml(c.id) + '">⋮</button>' +
+                '</div>' +
+                '<p class="text-xs text-slate-300 whitespace-pre-wrap">' + escapeHtml(c.personality || c.appearance || 'No description yet.') + '</p>' +
+              '</div>';
+            }).join('') || '<div class="text-xs text-slate-500 py-8 text-center">No characters in this world yet.</div>') + '</div>';
+          document.getElementById('btnAddChar').addEventListener('click', openAddCharModal);
+          box.querySelectorAll('.char-menu-btn').forEach(function (b) {
+            b.addEventListener('click', function () { openCharMenuModal(b.dataset.charId); });
+          });
+          box.querySelectorAll('.jump-lore-btn').forEach(function (b) {
+            b.addEventListener('click', function () {
+              const lbId = b.dataset.lbId;
+              const entryId = b.dataset.entryId;
+              if (lbId) expandedLorebookIds[lbId] = true;
+              if (entryId) expandedLoreEntryIds[entryId] = true;
+              state.worldSubTab = 'lorebooks';
+              saveState();
+              renderWorldsTab();
+              if (lbId && entryId) openLoreEntryModal(lbId, entryId);
+            });
+          });
+        } else if (state.worldSubTab === 'world') {
+          box.innerHTML =
+            '<div class="rounded-2xl bg-[#141d2e] border border-slate-800 p-4 space-y-2.5">' +
+              '<div class="text-xs font-bold text-white">World Template: ' + escapeHtml(world.name) + '</div>' +
+              '<div><label class="block text-[10px] text-slate-400 mb-1">World Name</label><input id="wNameIn" type="text" value="' + escapeHtml(world.name || '') + '" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" /></div>' +
+              '<div><label class="block text-[10px] text-slate-400 mb-1">Summary</label><textarea id="wSumIn" rows="2" class="w-full rounded-xl bg-slate-900 border border-slate-700 p-2.5 text-xs text-white">' + escapeHtml(world.summary || '') + '</textarea></div>' +
+              '<div><label class="block text-[10px] text-slate-400 mb-1">Setting &amp; Locations</label><textarea id="wSetIn" rows="3" class="w-full rounded-xl bg-slate-900 border border-slate-700 p-2.5 text-xs text-white">' + escapeHtml(world.setting || '') + '</textarea></div>' +
+              '<div><label class="block text-[10px] text-slate-400 mb-1">Power System &amp; Limits</label><textarea id="wPowIn" rows="3" class="w-full rounded-xl bg-slate-900 border border-slate-700 p-2.5 text-xs text-white">' + escapeHtml(world.powerSystem || '') + '</textarea></div>' +
+              '<div><label class="block text-[10px] text-slate-400 mb-1">Rules &amp; Tone</label><textarea id="wRulesIn" rows="3" class="w-full rounded-xl bg-slate-900 border border-slate-700 p-2.5 text-xs text-white">' + escapeHtml(world.rules || '') + '</textarea></div>' +
+              '<button id="btnSaveWorld" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Save World Template</button>' +
+            '</div>';
+          document.getElementById('btnSaveWorld').addEventListener('click', function () {
+            world.name = document.getElementById('wNameIn').value.trim() || world.name;
+            world.summary = document.getElementById('wSumIn').value;
+            world.setting = document.getElementById('wSetIn').value;
+            world.powerSystem = document.getElementById('wPowIn').value;
+            world.rules = document.getElementById('wRulesIn').value;
+            saveState();
+            renderWorldsTab();
+            showToast('World template saved');
+          });
+        } else if (state.worldSubTab === 'lorebooks') {
+          const books = state.lorebooks || [];
+          box.innerHTML =
+            '<div class="flex items-center justify-between gap-2 flex-wrap">' +
+              '<span class="text-xs font-bold text-white">Lorebooks (' + books.length + ')</span>' +
+              '<div class="flex items-center gap-1.5">' +
+                '<label for="importLbInput" class="cursor-pointer px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-semibold">📥 Import Lorebook (.json)</label>' +
+                '<input id="importLbInput" type="file" accept=".json,application/json" class="hidden" />' +
+                '<button id="btnNewLorebook" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">+ New Book</button>' +
+              '</div>' +
+            '</div>' +
+            '<input id="loreSearchInput" type="text" value="' + escapeHtml(loreSearchQuery) + '" placeholder="Search lorebook entries or keywords..." class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />' +
+            '<div class="space-y-2.5">' + (books.map(function (lb) {
+            const on = (lb.enabledWorldIds || []).includes(world.id);
+            const q = loreSearchQuery.trim().toLowerCase();
+            const isExpanded = !!expandedLorebookIds[lb.id] || q.length > 0;
+            const matched = (lb.entries || []).filter(function (e) {
+              const kw = Array.isArray(e.keywords) ? e.keywords.join(' ') : String(e.keywords || '');
+              return !q || (e.title + ' ' + e.content + ' ' + kw + ' ' + (e.category || '')).toLowerCase().includes(q);
+            });
+            return '<div class="rounded-2xl bg-[#141d2e] border ' + (on ? 'border-emerald-500/40' : 'border-slate-800') + ' p-3 space-y-2">' +
+              '<div class="flex items-center justify-between gap-2">' +
+                '<button class="lb-expand-btn flex items-center gap-2 min-w-0 flex-1 text-left" data-lb-expand="' + escapeHtml(lb.id) + '" title="' + (isExpanded ? 'Collapse lorebook' : 'Expand lorebook') + '">' +
+                  '<span class="text-sm font-bold text-indigo-300 w-4 shrink-0">' + (isExpanded ? '▾' : '▸') + '</span>' +
+                  '<div class="min-w-0">' +
+                    '<h4 class="text-sm font-bold text-white truncate">' + escapeHtml(lb.name) + '</h4>' +
+                    '<p class="text-[10px] text-slate-400">' + matched.length + ' / ' + (lb.entries || []).length + ' entries · ' + (isExpanded ? 'Tap arrow to collapse' : 'Tap arrow to expand') + '</p>' +
+                  '</div>' +
+                '</button>' +
+                '<button class="lb-toggle-btn px-2.5 py-1 rounded-lg text-[10px] font-semibold shrink-0 ' + (on ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-slate-800 text-slate-400') + '" data-lb-id="' + escapeHtml(lb.id) + '">' + (on ? 'ON' : 'OFF') + '</button>' +
+              '</div>' +
+              (isExpanded ? (
+                '<div class="flex items-center gap-1.5 pt-2 border-t border-slate-800/80 flex-wrap">' +
+                  '<button class="lb-rename-btn px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-[10px] font-semibold" data-lb-rename="' + escapeHtml(lb.id) + '">Rename</button>' +
+                  '<button class="lb-add-entry-btn px-2.5 py-1 rounded-lg bg-indigo-600/30 border border-indigo-500/40 text-indigo-300 text-[10px] font-semibold" data-lb-add="' + escapeHtml(lb.id) + '">+ Entry</button>' +
+                  '<button class="lb-del-btn px-2.5 py-1 rounded-lg bg-red-500/15 text-red-300 text-[10px] font-semibold" data-lb-del="' + escapeHtml(lb.id) + '">Delete Book</button>' +
+                '</div>' +
+                '<div class="space-y-1.5 pt-1">' +
+                  (matched.length ? matched.map(function (en) {
+                    const isChar = isCharacterEntry(en);
+                    const enExpanded = !!expandedLoreEntryIds[en.id];
+                    const kwText = Array.isArray(en.keywords) ? en.keywords.join(', ') : String(en.keywords || '');
+                    return '<div class="rounded-xl bg-[#0b0f17] border ' + (isChar ? 'border-emerald-500/30' : 'border-slate-800') + ' p-2.5">' +
+                      '<div class="flex items-center justify-between gap-2">' +
+                        '<button class="le-expand-btn flex items-center gap-1.5 min-w-0 flex-1 text-left" data-le-expand="' + escapeHtml(en.id) + '">' +
+                          '<span class="text-xs font-bold text-indigo-300 w-3.5 shrink-0">' + (enExpanded ? '▾' : '▸') + '</span>' +
+                          '<span class="text-xs font-semibold text-white truncate">' + escapeHtml(en.title || 'Untitled') + '</span>' +
+                          '<span class="px-1.5 py-0.5 rounded text-[9px] font-semibold shrink-0 ' + (isChar ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400') + '">' + escapeHtml(en.category || 'Lore') + '</span>' +
+                        '</button>' +
+                        '<div class="flex items-center gap-1 shrink-0">' +
+                          '<button class="le-edit-btn px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px]" data-lb-id="' + escapeHtml(lb.id) + '" data-entry-id="' + escapeHtml(en.id) + '">Edit</button>' +
+                          '<button class="le-del-btn px-2 py-0.5 rounded bg-red-500/15 hover:bg-red-500/25 text-red-300 text-[10px]" data-lb-id="' + escapeHtml(lb.id) + '" data-entry-id="' + escapeHtml(en.id) + '">Del</button>' +
+                        '</div>' +
+                      '</div>' +
+                      (enExpanded ? (
+                        '<div class="mt-2 pt-2 border-t border-slate-800/80 space-y-1 pl-5">' +
+                          (kwText ? '<p class="text-[10px] text-indigo-300/85">Keywords: ' + escapeHtml(kwText) + '</p>' : '') +
+                          '<p class="text-[11px] text-slate-300 whitespace-pre-wrap leading-relaxed">' + escapeHtml(en.content || '(No content)') + '</p>' +
+                        '</div>'
+                      ) : '') +
+                    '</div>';
+                  }).join('') : '<div class="text-[11px] text-slate-500 py-2 text-center">No matching entries. Tap <strong>+ Entry</strong> to add one.</div>') +
+                '</div>'
+              ) : '') +
+            '</div>';
+          }).join('') || '<div class="text-xs text-slate-500 text-center py-6">No lorebooks imported yet.</div>') + '</div>';
+
+          document.getElementById('btnNewLorebook').addEventListener('click', function () {
+            const lb = { id: uid('lb'), name: 'Lorebook ' + (state.lorebooks.length + 1), enabledWorldIds: [world.id], entries: [] };
+            state.lorebooks.push(lb);
+            expandedLorebookIds[lb.id] = true;
+            saveState(); renderWorldsTab(); showToast('Created "' + lb.name + '"');
+          });
+          document.getElementById('importLbInput').addEventListener('change', handleLorebookImport);
+          document.getElementById('loreSearchInput').addEventListener('input', function (e) {
+            loreSearchQuery = e.target.value; renderWorldsTab();
+          });
+          box.querySelectorAll('.lb-expand-btn').forEach(function (b) {
+            b.addEventListener('click', function () {
+              const id = b.dataset.lbExpand;
+              expandedLorebookIds[id] = !expandedLorebookIds[id];
+              renderWorldsTab();
+            });
+          });
+          box.querySelectorAll('.le-expand-btn').forEach(function (b) {
+            b.addEventListener('click', function () {
+              const id = b.dataset.leExpand;
+              expandedLoreEntryIds[id] = !expandedLoreEntryIds[id];
+              renderWorldsTab();
+            });
+          });
+          box.querySelectorAll('.lb-toggle-btn').forEach(function (b) {
+            b.addEventListener('click', function () {
+              const lb = state.lorebooks.find(function (x) { return x.id === b.dataset.lbId; });
+              if (!lb) return;
+              lb.enabledWorldIds = lb.enabledWorldIds || [];
+              if (lb.enabledWorldIds.includes(world.id)) {
+                lb.enabledWorldIds = lb.enabledWorldIds.filter(function (id) { return id !== world.id; });
+              } else {
+                lb.enabledWorldIds.push(world.id);
+              }
+              saveState(); renderWorldsTab();
+            });
+          });
+          box.querySelectorAll('.lb-rename-btn').forEach(function (b) {
+            b.addEventListener('click', function () {
+              const lb = state.lorebooks.find(function (x) { return x.id === b.dataset.lbRename; });
+              if (!lb) return;
+              openModal('Rename Lorebook',
+                '<input id="rnLbInput" type="text" value="' + escapeHtml(lb.name) + '" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />' +
+                '<button id="rnLbSave" class="w-full py-2 rounded-xl bg-emerald-600 text-white font-semibold">Save Name</button>'
+              );
+              document.getElementById('rnLbSave').addEventListener('click', function () {
+                const nv = document.getElementById('rnLbInput').value.trim();
+                if (nv) {
+                  lb.name = nv;
+                  state.worlds.forEach(function (w) {
+                    (w.characters || []).forEach(function (c) {
+                      if (c.linkedLorebookId === lb.id) c.linkedLorebookName = nv;
+                    });
+                  });
+                  saveState(); closeModal(); renderWorldsTab(); showToast('Lorebook renamed');
+                }
+              });
+            });
+          });
+          box.querySelectorAll('.lb-add-entry-btn').forEach(function (b) {
+            b.addEventListener('click', function () { openLoreEntryModal(b.dataset.lbAdd, null); });
+          });
+          box.querySelectorAll('.le-edit-btn').forEach(function (b) {
+            b.addEventListener('click', function () { openLoreEntryModal(b.dataset.lbId, b.dataset.entryId); });
+          });
+          box.querySelectorAll('.le-del-btn').forEach(function (b) {
+            b.addEventListener('click', function () {
+              const lb = state.lorebooks.find(function (x) { return x.id === b.dataset.lbId; });
+              if (!lb) return;
+              lb.entries = (lb.entries || []).filter(function (en) { return en.id !== b.dataset.entryId; });
+              saveState(); renderWorldsTab(); showToast('Entry deleted');
+            });
+          });
+          box.querySelectorAll('.lb-del-btn').forEach(function (b) {
+            b.addEventListener('click', function () {
+              state.lorebooks = state.lorebooks.filter(function (x) { return x.id !== b.dataset.lbDel; });
+              saveState(); renderWorldsTab(); showToast('Lorebook deleted');
+            });
+          });
+        } else {
+          const notes = world.extraNotes || [];
+          box.innerHTML = '<div class="flex items-center justify-between"><span class="text-xs font-bold text-white">Extra Notes (' + notes.length + ')</span><button id="btnAddNote" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold">+ Note</button></div>' +
+            '<div class="space-y-2.5">' + (notes.map(function (n) {
+              return '<div class="rounded-2xl bg-[#141d2e] border border-slate-800 p-3.5 space-y-1.5">' +
+                '<div class="flex items-center justify-between"><h4 class="text-xs font-bold text-white">' + escapeHtml(n.title) + '</h4><button class="note-del-btn text-[10px] text-red-300" data-note-del="' + escapeHtml(n.id) + '">Delete</button></div>' +
+                '<p class="text-xs text-slate-300 whitespace-pre-wrap">' + escapeHtml(n.content) + '</p>' +
+              '</div>';
+            }).join('') || '<div class="text-xs text-slate-500 text-center py-6">No extra notes yet.</div>') + '</div>';
+          document.getElementById('btnAddNote').addEventListener('click', function () {
+            openModal('New Note',
+              '<input id="nnTitle" type="text" placeholder="Title" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />' +
+              '<textarea id="nnBody" rows="4" placeholder="Note text..." class="w-full rounded-xl bg-slate-900 border border-slate-700 p-3 text-xs text-white"></textarea>' +
+              '<button id="nnSave" class="w-full py-2 rounded-xl bg-emerald-600 text-white font-semibold">Save Note</button>'
+            );
+            document.getElementById('nnSave').addEventListener('click', function () {
+              world.extraNotes = world.extraNotes || [];
+              world.extraNotes.push({ id: uid('note'), title: document.getElementById('nnTitle').value.trim() || 'Note', content: document.getElementById('nnBody').value });
+              saveState(); closeModal(); renderWorldsTab();
+            });
+          });
+          box.querySelectorAll('.note-del-btn').forEach(function (b) {
+            b.addEventListener('click', function () {
+              world.extraNotes = (world.extraNotes || []).filter(function (n) { return n.id !== b.dataset.noteDel; });
+              saveState(); renderWorldsTab(); showToast('Note deleted');
+            });
+          });
+        }
+      }
+
+      function openAddCharModal() {
+        const world = getActiveWorld();
+        if (!world) return;
+        openModal('New Character',
+          '<div class="space-y-2.5">' +
+            '<input id="ncName" type="text" placeholder="Name" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />' +
+            '<input id="ncRole" type="text" placeholder="Role (e.g. Protagonist, Ally)" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />' +
+            '<textarea id="ncPers" rows="4" placeholder="Appearance / Personality / Abilities..." class="w-full rounded-xl bg-slate-900 border border-slate-700 p-3 text-xs text-white"></textarea>' +
+            '<button id="ncSave" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-semibold">Save Character</button>' +
+          '</div>'
+        );
+        document.getElementById('ncSave').addEventListener('click', function () {
+          const name = document.getElementById('ncName').value.trim();
+          if (!name) { showToast('Enter a name'); return; }
+          world.characters = world.characters || [];
+          world.characters.push({
+            id: uid('char'),
+            name: name,
+            role: document.getElementById('ncRole').value.trim() || 'Character',
+            personality: document.getElementById('ncPers').value,
+            appearance: '',
+            abilities: '',
+            limits: '',
+            notes: ''
+          });
+          saveState(); closeModal(); renderWorldsTab(); showToast('Character added');
+        });
+      }
+
+      function openCharMenuModal(charId) {
+        const world = getActiveWorld();
+        if (!world) return;
+        const ch = (world.characters || []).find(function (c) { return c.id === charId; });
+        if (!ch) return;
+        const otherWorlds = (state.worlds || []).filter(function (w) { return w.id !== world.id; });
+        openModal(ch.name,
+          '<div class="space-y-2.5">' +
+            '<input id="ecName" type="text" value="' + escapeHtml(ch.name) + '" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />' +
+            '<input id="ecRole" type="text" value="' + escapeHtml(ch.role || '') + '" placeholder="Role" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />' +
+            '<textarea id="ecPers" rows="4" class="w-full rounded-xl bg-slate-900 border border-slate-700 p-3 text-xs text-white">' + escapeHtml(ch.personality || ch.appearance || '') + '</textarea>' +
+            '<button id="ecSave" class="w-full py-2 rounded-xl bg-emerald-600 text-white font-semibold">Save Character</button>' +
+            (otherWorlds.length ? '<div class="pt-2 border-t border-slate-800 space-y-1.5"><div class="text-[10px] text-slate-400 font-semibold">Share (Copy to another World)</div>' +
+              otherWorlds.map(function (ow) {
+                return '<button class="share-char-btn w-full py-2 rounded-xl bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 font-semibold text-left px-3" data-target-world="' + escapeHtml(ow.id) + '">→ Copy to ' + escapeHtml(ow.name) + '</button>';
+              }).join('') + '</div>' : '') +
+            '<button id="ecDel" class="w-full py-2 rounded-xl bg-red-500/15 border border-red-500/30 text-red-300 font-semibold">Delete Character</button>' +
+          '</div>'
+        );
+        document.getElementById('ecSave').addEventListener('click', function () {
+          ch.name = document.getElementById('ecName').value.trim() || ch.name;
+          ch.role = document.getElementById('ecRole').value.trim();
+          ch.personality = document.getElementById('ecPers').value;
+          saveState(); closeModal(); renderWorldsTab(); showToast('Character saved');
+        });
+        document.querySelectorAll('.share-char-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const tw = state.worlds.find(function (w) { return w.id === btn.dataset.targetWorld; });
+            if (!tw) return;
+            tw.characters = tw.characters || [];
+            const copy = JSON.parse(JSON.stringify(ch));
+            copy.id = uid('char');
+            tw.characters.push(copy);
+            saveState(); closeModal(); showToast('Copied "' + ch.name + '" to ' + tw.name);
+          });
+        });
+        document.getElementById('ecDel').addEventListener('click', function () {
+          world.characters = (world.characters || []).filter(function (c) { return c.id !== charId; });
+          saveState(); closeModal(); renderWorldsTab(); showToast('Character deleted');
+        });
+      }
+
+      function openLoreEntryModal(lbId, entryId) {
+        const lb = (state.lorebooks || []).find(function (x) { return x.id === lbId; });
+        const world = getActiveWorld();
+        if (!lb) return;
+        const existing = entryId ? (lb.entries || []).find(function (e) { return e.id === entryId; }) : null;
+        const en = existing || { title: '', keywords: [], category: 'Lore', content: '' };
+        const kwVal = Array.isArray(en.keywords) ? en.keywords.join(', ') : String(en.keywords || '');
+        const cats = ['Lore', 'Character', 'Location', 'Item', 'Faction', 'Magic / System', 'Event'];
+        const catOpts = cats.map(function (c) {
+          const sel = String(en.category || 'Lore').toLowerCase() === c.toLowerCase() ? ' selected' : '';
+          return '<option value="' + escapeHtml(c) + '"' + sel + '>' + escapeHtml(c) + '</option>';
+        }).join('');
+
+        openModal((existing ? 'Edit Entry — ' : 'New Entry — ') + lb.name,
+          '<div class="space-y-2.5">' +
+            '<div><label class="block text-[10px] text-slate-400 mb-1">Title / Name</label><input id="leTitle" type="text" value="' + escapeHtml(en.title || '') + '" placeholder="Entry title" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" /></div>' +
+            '<div><label class="block text-[10px] text-slate-400 mb-1">Category (pick "Character" to auto-link to Characters tab)</label><select id="leCat" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white">' + catOpts + '</select></div>' +
+            '<div><label class="block text-[10px] text-slate-400 mb-1">Keywords (comma-separated)</label><input id="leKeywords" type="text" value="' + escapeHtml(kwVal) + '" placeholder="e.g. hero, guild, sword" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" /></div>' +
+            '<div><label class="block text-[10px] text-slate-400 mb-1">Content</label><textarea id="leContent" rows="6" placeholder="Write lore details..." class="w-full rounded-xl bg-slate-900 border border-slate-700 p-3 text-xs text-white">' + escapeHtml(en.content || '') + '</textarea></div>' +
+            '<button id="leSaveBtn" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Save Entry</button>' +
+          '</div>'
+        );
+
+        document.getElementById('leSaveBtn').addEventListener('click', function () {
+          const title = document.getElementById('leTitle').value.trim() || 'Untitled Entry';
+          const category = document.getElementById('leCat').value;
+          const keywords = document.getElementById('leKeywords').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+          const content = document.getElementById('leContent').value;
+          let targetEntry = existing;
+          if (targetEntry) {
+            targetEntry.title = title;
+            targetEntry.category = category;
+            targetEntry.keywords = keywords;
+            targetEntry.content = content;
+          } else {
+            targetEntry = { id: uid('le'), title: title, category: category, keywords: keywords, content: content };
+            lb.entries = lb.entries || [];
+            lb.entries.push(targetEntry);
+          }
+          const synced = world ? syncLoreEntryToCharacters(world, lb, targetEntry) : false;
+          saveState();
+          closeModal();
+          renderWorldsTab();
+          showToast(synced ? 'Saved & synced to Characters!' : 'Entry saved');
+        });
+      }
+
+      function handleLorebookImport(ev) {
+        const file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          try {
+            const raw = JSON.parse(e.target.result);
+            const rawEntries = raw.entries || raw.lorebook || (raw.data && raw.data.character_book && raw.data.character_book.entries) || [];
+            const arr = Array.isArray(rawEntries) ? rawEntries : Object.values(rawEntries);
+            const aw = getActiveWorld();
+            const lb = {
+              id: uid('lb'),
+              name: raw.name || file.name.replace(/\.json$/i, ''),
+              enabledWorldIds: aw ? [aw.id] : [],
+              entries: arr.map(function (en, idx) {
+                const title = en.comment || en.title || en.name || ('Entry ' + (idx + 1));
+                const kw = en.key || en.keys || en.keywords || [];
+                let cat = en.category || en.type || 'Lore';
+                if (!en.category && !en.type && /\bcharacter\b/i.test(title + ' ' + (Array.isArray(kw) ? kw.join(' ') : kw))) {
+                  cat = 'Character';
+                }
+                return {
+                  id: uid('le'),
+                  title: title,
+                  keywords: kw,
+                  category: cat,
+                  content: en.content || ''
+                };
+              })
+            };
+            state.lorebooks.push(lb);
+            const syncedCount = aw ? syncLorebookToWorldCharacters(aw, lb) : 0;
+            saveState(); renderWorldsTab();
+            showToast('Imported "' + lb.name + '"' + (syncedCount ? ' (' + syncedCount + ' character' + (syncedCount === 1 ? '' : 's') + ' linked)' : ''));
+          } catch (err) {
+            showToast('Lorebook error: ' + err.message);
+          }
+        };
+        reader.readAsText(file);
+        ev.target.value = '';
+      }
+
+      /* ================= SCENARIOS & COMPILE TO BOOK ================= */
+      function renderScenariosTab() {
+        const box = document.getElementById('scenariosContent');
+        if (!box) return;
+        const books = state.books || [];
+        const tpls = state.scenarioTemplates || [];
+        box.innerHTML =
+          '<div class="space-y-2.5">' +
+            '<h3 class="text-xs font-bold uppercase tracking-wider text-indigo-300">Compiled Books (' + books.length + ')</h3>' +
+            (books.length ? books.map(function (b) {
+              return '<div class="rounded-2xl bg-[#141d2e] border border-amber-500/35 p-3.5 space-y-2">' +
+                '<div class="flex items-start justify-between gap-2"><div><h4 class="text-sm font-bold text-white">' + escapeHtml(b.title) + '</h4><p class="text-[10px] text-slate-400">' + b.chapters.length + ' chapters · replies stripped</p></div></div>' +
+                '<div class="flex flex-wrap gap-1.5">' +
+                  '<button class="bk-read-btn px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 text-[11px] font-semibold" data-bk-read="' + escapeHtml(b.id) + '">Read</button>' +
+                  '<button class="bk-txt-btn px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200 text-[11px]" data-bk-txt="' + escapeHtml(b.id) + '">.txt</button>' +
+                  '<button class="bk-md-btn px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200 text-[11px]" data-bk-md="' + escapeHtml(b.id) + '">.md</button>' +
+                  '<button class="bk-share-btn px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-300 text-[11px]" data-bk-share="' + escapeHtml(b.id) + '">Share</button>' +
+                '</div>' +
+              '</div>';
+            }).join('') : '<div class="text-xs text-slate-500 py-4">Open any story and tap <strong>Book</strong> to compile a clean novel copy.</div>') +
+          '</div>' +
+          '<div class="space-y-2.5">' +
+            '<h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Scenario Templates (' + tpls.length + ')</h3>' +
+            (tpls.map(function (t) {
+              return '<div class="rounded-2xl bg-[#141d2e] border border-slate-800 p-3.5">' +
+                '<h4 class="text-sm font-bold text-white">' + escapeHtml(t.name) + '</h4>' +
+                '<p class="text-xs text-slate-400 mt-1">' + escapeHtml(t.hook || '') + '</p>' +
+              '</div>';
+            }).join('') || '<div class="text-xs text-slate-500 py-4">No templates yet.</div>') +
+          '</div>';
+
+        box.querySelectorAll('.bk-read-btn').forEach(function (b) {
+          b.addEventListener('click', function () {
+            const bk = state.books.find(function (x) { return x.id === b.dataset.bkRead; });
+            if (!bk) return;
+            const full = bk.chapters.map(function (c) { return c.title + '\n\n' + c.text; }).join('\n\n---\n\n');
+            openModal(bk.title, '<div class="prose-story max-h-[65vh] overflow-y-auto">' + escapeHtml(full) + '</div>');
+          });
+        });
+        box.querySelectorAll('.bk-txt-btn').forEach(function (b) {
+          b.addEventListener('click', function () {
+            const bk = state.books.find(function (x) { return x.id === b.dataset.bkTxt; });
+            if (!bk) return;
+            const full = bk.title + '\n\n' + bk.chapters.map(function (c) { return c.title + '\n\n' + c.text; }).join('\n\n---\n\n');
+            downloadFile(bk.title.replace(/[^a-z0-9]+/gi, '_') + '.txt', full, 'text/plain');
+          });
+        });
+        box.querySelectorAll('.bk-md-btn').forEach(function (b) {
+          b.addEventListener('click', function () {
+            const bk = state.books.find(function (x) { return x.id === b.dataset.bkMd; });
+            if (!bk) return;
+            const full = '# ' + bk.title + '\n\n' + bk.chapters.map(function (c) { return '## ' + c.title + '\n\n' + c.text; }).join('\n\n---\n\n');
+            downloadFile(bk.title.replace(/[^a-z0-9]+/gi, '_') + '.md', full, 'text/markdown');
+          });
+        });
+        box.querySelectorAll('.bk-share-btn').forEach(function (b) {
+          b.addEventListener('click', function () {
+            const bk = state.books.find(function (x) { return x.id === b.dataset.bkShare; });
+            if (!bk) return;
+            const full = bk.chapters.map(function (c) { return c.title + '\n\n' + c.text; }).join('\n\n');
+            shareText(bk.title, full);
+          });
+        });
+      }
+
+      function compileInstanceToBook(instId) {
+        const inst = state.instances.find(function (i) { return i.id === instId; });
+        if (!inst) return;
+        const chapters = (inst.messages || []).filter(function (m) { return m.role === 'ai'; });
+        if (!chapters.length) { showToast('No AI chapters to compile yet'); return; }
+        const bk = {
+          id: uid('book'),
+          title: inst.name + ' (Book)',
+          createdAt: new Date().toISOString(),
+          chapters: chapters.map(function (c, i) { return { title: c.title || ('Chapter ' + (i + 1)), text: c.text }; })
+        };
+        state.books.unshift(bk);
+        saveState();
+        showToast('Compiled "' + bk.title + '"');
+        switchTab('scenarios');
+      }
+
+      function openTransferModal(instId) {
+        const inst = state.instances.find(function (i) { return i.id === instId; });
+        if (!inst) return;
+        const opts = state.worlds.map(function (w) {
+          return '<option value="' + escapeHtml(w.id) + '">' + escapeHtml(w.name) + '</option>';
+        }).join('');
+        openModal('Transfer / Transmigrate',
+          '<p class="text-slate-300">Move this story instance to a different World Template while keeping all chapters.</p>' +
+          '<select id="trWorldSel" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white">' + opts + '</select>' +
+          '<button id="trConfirmBtn" class="w-full py-2 rounded-xl bg-indigo-600 text-white font-semibold">Transfer Instance</button>'
+        );
+        document.getElementById('trConfirmBtn').addEventListener('click', function () {
+          const nw = state.worlds.find(function (w) { return w.id === document.getElementById('trWorldSel').value; });
+          if (!nw) return;
+          inst.worldId = nw.id;
+          inst.worldSnapshot = JSON.parse(JSON.stringify(nw));
+          inst.updatedAt = new Date().toISOString();
+          saveState(); closeModal(); renderWriteTab(); showToast('Transferred to ' + nw.name);
+        });
+      }
+
+      /* ================= IMAGING TAB ================= */
+      function renderImagingTab() {
+        const box = document.getElementById('imagingContent');
+        if (!box) return;
+        box.innerHTML = '<div class="rounded-2xl bg-[#141d2e] border border-slate-800 p-4 space-y-3">' +
+          '<div class="text-xs font-bold text-white">Image API Profile</div>' +
+          '<input id="imgApiBase" type="text" value="' + escapeHtml(state.imageApi.baseUrl) + '" placeholder="Base URL" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />' +
+          '<input id="imgApiKey" type="password" value="' + escapeHtml(state.imageApi.apiKey) + '" placeholder="Image API Key" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />' +
+          '<input id="imgApiModel" type="text" value="' + escapeHtml(state.imageApi.model) + '" placeholder="Model slug" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />' +
+          '<button id="btnSaveImgApi" class="w-full py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">Save Image API</button>' +
+        '</div>' +
+        '<div class="rounded-2xl bg-[#141d2e] border border-slate-800 p-4 space-y-2.5">' +
+          '<div class="text-xs font-bold text-white">Scene Prompt Builder</div>' +
+          '<textarea id="imgPromptBox" rows="4" placeholder="Describe the scene or pull active cast..." class="w-full rounded-xl bg-slate-900 border border-slate-700 p-2.5 text-xs text-white"></textarea>' +
+          '<button id="btnPullCast" class="w-full py-2 rounded-xl bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 text-xs font-semibold">Pull Active Scenario Cast</button>' +
+        '</div>';
+        document.getElementById('btnSaveImgApi').addEventListener('click', function () {
+          state.imageApi.baseUrl = document.getElementById('imgApiBase').value.trim();
+          state.imageApi.apiKey = document.getElementById('imgApiKey').value.trim();
+          state.imageApi.model = document.getElementById('imgApiModel').value.trim();
+          saveState(); showToast('Image API saved');
+        });
+        document.getElementById('btnPullCast').addEventListener('click', function () {
+          const inst = getActiveInstance();
+          const w = inst ? (inst.worldSnapshot || {}) : (getActiveWorld() || {});
+          const cast = (w.characters || []).map(function (c) { return c.name + ' (' + (c.appearance || c.personality || '').slice(0, 60) + ')'; }).join(', ');
+          document.getElementById('imgPromptBox').value = 'Cinematic illustration in ' + (w.name || 'the world') + '. Cast: ' + (cast || 'Main character');
+        });
+      }
+
+      /* ================= SETTINGS TAB ================= */
+      function renderSettingsTab() {
+        const box = document.getElementById('settingsContent');
+        if (!box) return;
+        const activeP = getActivePromptTab();
+        box.innerHTML =
+          '<div class="rounded-2xl bg-[#141d2e] border border-slate-800 p-4 space-y-2.5">' +
+            '<div class="text-xs font-bold text-white">Text API Profile</div>' +
+            '<input id="stApiBase" type="text" value="' + escapeHtml(state.textApi.baseUrl) + '" placeholder="Base URL (e.g. https://openrouter.ai/api/v1)" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />' +
+            '<input id="stApiKey" type="password" value="' + escapeHtml(state.textApi.apiKey) + '" placeholder="API Key (sk-...)" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />' +
+            '<div class="space-y-1.5">' +
+              '<div class="flex gap-1.5">' +
+                '<input id="stApiModel" type="text" value="' + escapeHtml(state.textApi.model) + '" placeholder="Model slug" class="flex-1 min-w-0 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />' +
+                '<button id="btnFetchModels" class="px-3 py-2 rounded-xl bg-indigo-600/80 hover:bg-indigo-500 text-white text-[11px] font-semibold shrink-0">Fetch Models</button>' +
+              '</div>' +
+              (availableModels.length
+                ? '<select id="stModelSelect" class="w-full rounded-xl bg-slate-900 border border-indigo-500/50 px-3 py-2 text-xs text-indigo-200">' +
+                    '<option value="">— Choose from ' + availableModels.length + ' loaded models —</option>' +
+                    availableModels.map(function (m) {
+                      const sel = m === state.textApi.model ? ' selected' : '';
+                      return '<option value="' + escapeHtml(m) + '"' + sel + '>' + escapeHtml(m) + '</option>';
+                    }).join('') +
+                  '</select>'
+                : '') +
+            '</div>' +
+            '<div class="flex gap-2">' +
+              '<button id="btnSaveApi" class="flex-1 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">Save API</button>' +
+              '<button id="btnTestApi" class="flex-1 py-2 rounded-xl bg-sky-600 text-white text-xs font-semibold">Test API Key</button>' +
+            '</div>' +
+            (apiTestResult ? '<div class="text-[11px] px-3 py-2 rounded-xl border ' + (apiTestResult.ok ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-red-500/15 border-red-500/40 text-red-300') + '">' + escapeHtml(apiTestResult.msg) + '</div>' : '') +
+          '</div>' +
+          '<div class="rounded-2xl bg-[#141d2e] border border-slate-800 p-4 space-y-2.5">' +
+            '<div class="flex items-center justify-between"><span class="text-xs font-bold text-white">Main Prompt Tabs</span><button id="btnAddPromptTab" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[11px] font-semibold">+ Tab</button></div>' +
+            '<div class="flex flex-wrap gap-1.5">' + state.promptTabs.map(function (p) {
+              const isMain = p.id === state.activePromptTabId;
+              return '<button class="ptab-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold ' + (isMain ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-300') + '" data-ptab="' + escapeHtml(p.id) + '">' + (isMain ? '✓ ' : '') + escapeHtml(p.name) + '</button>';
+            }).join('') + '</div>' +
+            '<textarea id="stPromptText" rows="4" class="w-full rounded-xl bg-slate-900 border border-slate-700 p-2.5 text-xs text-white">' + escapeHtml(activeP ? activeP.content : '') + '</textarea>' +
+            '<button id="btnSavePrompts" class="w-full py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">Save Prompts</button>' +
+          '</div>' +
+          '<div class="rounded-2xl bg-[#141d2e] border border-slate-800 p-4 space-y-2">' +
+            '<div class="text-xs font-bold text-white">Auto-Prepend Command Tab (✨)</div>' +
+            '<textarea id="stCmdText" rows="2" class="w-full rounded-xl bg-slate-900 border border-slate-700 p-2.5 text-xs text-white">' + escapeHtml(state.commandTabText) + '</textarea>' +
+            '<button id="btnSaveCmd" class="w-full py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">Save Command</button>' +
+          '</div>' +
+          '<div class="rounded-2xl bg-[#141d2e] border border-slate-800 p-4 flex gap-2">' +
+            '<button id="btnExportBackup" class="flex-1 py-2 rounded-xl bg-slate-800 text-emerald-300 text-xs font-semibold">Export Backup</button>' +
+            '<label for="importBackupInput" class="flex-1 text-center cursor-pointer py-2 rounded-xl bg-slate-800 text-sky-300 text-xs font-semibold">Restore Backup</label>' +
+            '<input id="importBackupInput" type="file" accept=".json,application/json" class="hidden" />' +
+          '</div>';
+
+        document.getElementById('btnSaveApi').addEventListener('click', function () {
+          state.textApi.baseUrl = document.getElementById('stApiBase').value.trim();
+          state.textApi.apiKey = document.getElementById('stApiKey').value.trim();
+          state.textApi.model = document.getElementById('stApiModel').value.trim();
+          saveState(); showToast('API settings saved');
+        });
+        const modelSel = document.getElementById('stModelSelect');
+        if (modelSel) {
+          modelSel.addEventListener('change', function () {
+            if (this.value) {
+              state.textApi.model = this.value;
+              const inp = document.getElementById('stApiModel');
+              if (inp) inp.value = this.value;
+              saveState();
+              showToast('Selected: ' + this.value);
+            }
+          });
+        }
+        async function fetchModelsForKey(isTest) {
+          const base = document.getElementById('stApiBase').value.trim().replace(/\/+$/, '');
+          const key = document.getElementById('stApiKey').value.trim();
+          state.textApi.baseUrl = base; state.textApi.apiKey = key; saveState();
+          if (!base || !key) { apiTestResult = { ok: false, msg: 'Enter Base URL and API Key first.' }; renderSettingsTab(); return; }
+          apiTestResult = { ok: true, msg: isTest ? 'Testing connection & loading models...' : 'Loading models...' };
+          renderSettingsTab();
+          try {
+            const res = await fetch(base + '/models', { headers: { Authorization: 'Bearer ' + key } });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const data = await res.json();
+            const list = Array.isArray(data && data.data) ? data.data : (Array.isArray(data) ? data : []);
+            availableModels = list
+              .map(function (m) { return (typeof m === 'string') ? m : (m && (m.id || m.name)) || ''; })
+              .filter(Boolean)
+              .sort();
+            apiTestResult = {
+              ok: true,
+              msg: 'Connected! HTTP ' + res.status + ' · Loaded ' + availableModels.length + ' model' + (availableModels.length === 1 ? '' : 's') + '.'
+            };
+          } catch (err) {
+            apiTestResult = { ok: false, msg: 'Failed: ' + err.message };
+          }
+          renderSettingsTab();
+        }
+        document.getElementById('btnFetchModels').addEventListener('click', function () { fetchModelsForKey(false); });
+        document.getElementById('btnTestApi').addEventListener('click', function () { fetchModelsForKey(true); });
+        document.getElementById('btnAddPromptTab').addEventListener('click', function () {
+          const id = uid('prm');
+          state.promptTabs.push({ id: id, name: 'Prompt ' + (state.promptTabs.length + 1), content: '' });
+          state.activePromptTabId = id;
+          saveState();
+          renderSettingsTab();
+          showToast('Prompt tab added');
+        });
+        box.querySelectorAll('.ptab-btn').forEach(function (b) {
+          b.addEventListener('click', function () {
+            state.activePromptTabId = b.dataset.ptab;
+            saveState();
+            renderSettingsTab();
+          });
+        });
+        document.getElementById('btnSavePrompts').addEventListener('click', function () {
+          const ap = getActivePromptTab();
+          if (ap) {
+            ap.content = document.getElementById('stPromptText').value;
+            saveState();
+            showToast('Prompts saved');
+          }
+        });
+        document.getElementById('btnSaveCmd').addEventListener('click', function () {
+          state.commandTabText = document.getElementById('stCmdText').value;
+          saveState();
+          showToast('Command saved');
+        });
+        document.getElementById('btnExportBackup').addEventListener('click', function () {
+          downloadFile('chronicleforge_backup.json', JSON.stringify(state, null, 2), 'application/json');
+          showToast('Backup exported');
+        });
+        document.getElementById('importBackupInput').addEventListener('change', function (e) {
+          const f = e.target.files && e.target.files[0];
+          if (!f) return;
+          const r = new FileReader();
+          r.onload = function (ev) {
+            try {
+              const p = JSON.parse(ev.target.result);
+              if (p && p.worlds) { state = p; saveState(); switchTab('write'); showToast('Backup restored'); }
+            } catch (err) { showToast('Invalid backup JSON'); }
+          };
+          r.readAsText(f);
+        });
+      }
+
+      /* ================= EVENT WIRING ================= */
+      function bindEvents() {
+        document.getElementById('modalCloseBtn').addEventListener('click', closeModal);
+        document.getElementById('modalOverlay').addEventListener('click', function (e) {
+          if (e.target === this) closeModal();
+        });
+        document.querySelectorAll('.nav-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () { switchTab(btn.dataset.tab); });
+        });
+        document.getElementById('btnNewScenarioHome').addEventListener('click', openNewScenarioModal);
+        document.getElementById('globalImportInput').addEventListener('change', handleGlobalImport);
+        document.getElementById('wsBackBtn').addEventListener('click', function () {
+          state.activeInstanceId = null; saveState(); renderWriteTab();
+        });
+        document.getElementById('wsSaveBtn').addEventListener('click', function () {
+          saveState(); showToast('Story saved');
+        });
+        document.getElementById('wsShareTopBtn').addEventListener('click', function () {
+          const inst = getActiveInstance();
+          if (!inst) return;
+          const last = inst.messages.slice().reverse().find(function (m) { return m.role === 'ai'; });
+          if (last) shareText(last.title || inst.name, last.text);
+          else showToast('No chapter to share yet');
+        });
+        document.getElementById('wsTransferBtn').addEventListener('click', function () {
+          if (state.activeInstanceId) openTransferModal(state.activeInstanceId);
+        });
+        document.getElementById('wsBookBtn').addEventListener('click', function () {
+          if (state.activeInstanceId) compileInstanceToBook(state.activeInstanceId);
+        });
+        document.getElementById('wsSettingsToggle').addEventListener('click', function () {
+          state.wsSettingsOpen = !state.wsSettingsOpen; saveState(); renderWorkspace();
+        });
+        document.getElementById('btnBarSettings').addEventListener('click', function () {
+          state.wsSettingsOpen = !state.wsSettingsOpen; saveState(); renderWorkspace();
+        });
+        document.getElementById('btnBarCmd').addEventListener('click', function () {
+          state.autoPrependOn = !state.autoPrependOn; saveState(); renderComposerBadges();
+        });
+        document.getElementById('replyAttachInput').addEventListener('change', function (e) {
+          const f = e.target.files && e.target.files[0];
+          if (f) { pendingAttachment = { name: f.name }; renderComposerBadges(); }
+          e.target.value = '';
+        });
+        document.getElementById('composerAttachClear').addEventListener('click', function () {
+          pendingAttachment = null; renderComposerBadges();
+        });
+        const composerInput = document.getElementById('composerInput');
+        const btnBarSendSub = document.getElementById('btnBarSendSub');
+        function syncComposerExpansion() {
+          if (!composerInput) return;
+          composerInput.style.height = 'auto';
+          const maxH = Math.round(window.innerHeight * 0.55);
+          const minH = 104;
+          composerInput.style.height = Math.max(minH, Math.min(composerInput.scrollHeight, maxH)) + 'px';
+          if (btnBarSendSub) {
+            btnBarSendSub.textContent = composerInput.value.trim().length > 0 ? 'Send' : 'Cont.';
+          }
+        }
+        composerInput.addEventListener('focus', syncComposerExpansion);
+        composerInput.addEventListener('blur', function () {
+          setTimeout(syncComposerExpansion, 120);
+        });
+        composerInput.addEventListener('input', syncComposerExpansion);
+        document.getElementById('btnBarSend').addEventListener('click', function () {
+          const text = (composerInput.value || '').trim();
+          if (text.length > 0) {
+            handleSendTurn().then(syncComposerExpansion);
+          } else {
+            generateAiTurn('', true);
+          }
+        });
+        document.getElementById('btnBarStop').addEventListener('click', function () {
+          if (activeAbortController) {
+            activeAbortController.abort();
+          }
+        });
+        document.getElementById('wsPersonaSelect').addEventListener('change', function () {
+          const inst = getActiveInstance();
+          if (inst) { inst.persona = this.value; saveState(); }
+        });
+        document.getElementById('wsReasoningSelect').addEventListener('change', function () {
+          state.samplers.reasoning_effort = this.value; saveState();
+        });
+        document.getElementById('wsUnlockedCtx').addEventListener('change', function () {
+          state.samplers.unlocked_context = this.checked; saveState();
+        });
+        document.getElementById('wsCtxSlider').addEventListener('input', function () {
+          const val = sliderToCtx(this.value);
+          state.samplers.context_size = val;
+          document.getElementById('wsCtxNum').value = val;
+          saveState();
+        });
+        document.getElementById('wsCtxNum').addEventListener('change', function () {
+          const n = Math.max(10000, Math.min(200000000, Number(this.value) || 10000));
+          state.samplers.context_size = n;
+          document.getElementById('wsCtxSlider').value = ctxToSlider(n);
+          saveState();
+        });
+        document.getElementById('wsMaxResp').addEventListener('change', function () {
+          state.samplers.max_tokens = Number(this.value) || 4000; saveState();
+        });
+        document.getElementById('wsStreaming').addEventListener('change', function () {
+          state.samplers.streaming = this.checked; saveState();
+        });
+        document.getElementById('wsSavePresetBtn').addEventListener('click', function () {
+          saveState(); showToast('Preset saved');
+        });
+        document.getElementById('worldTemplateSelect').addEventListener('change', function () {
+          state.activeWorldId = this.value; saveState(); renderWorldsTab();
+        });
+        document.getElementById('btnNewWorld').addEventListener('click', function () {
+          const nw = { id: uid('world'), name: 'World ' + (state.worlds.length + 1), summary: '', setting: '', powerSystem: '', rules: '', characters: [], extraNotes: [] };
+          state.worlds.push(nw); state.activeWorldId = nw.id; saveState(); renderWorldsTab(); showToast('Created ' + nw.name);
+        });
+        document.querySelectorAll('.wsub-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () { state.worldSubTab = btn.dataset.wsub; saveState(); renderWorldsTab(); });
+        });
+        document.getElementById('btnNewScenarioTpl').addEventListener('click', function () {
+          const aw = getActiveWorld();
+          state.scenarioTemplates.push({ id: uid('stpl'), worldId: aw ? aw.id : '', name: 'Scenario ' + (state.scenarioTemplates.length + 1), hook: 'Custom starting hook.', openingText: '' });
+          saveState(); renderScenariosTab(); showToast('Template added');
+        });
+      }
+
+      /* ================= BOOTSTRAP ================= */
+      async function boot() {
+        dbHandle = await initIndexedDB();
+        state = await loadState();
+        bindEvents();
+        switchTab(state.activeTab || 'write');
+      }
+
+      document.addEventListener('DOMContentLoaded', function () {
+        boot().catch(function (err) {
+          const box = document.getElementById('fatalErrorBox');
+          const txt = document.getElementById('fatalErrorText');
+          if (box && txt) {
+            txt.textContent = (err && err.stack) ? err.stack : String(err);
+            box.classList.remove('hidden');
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
+```
