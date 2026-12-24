@@ -126,6 +126,7 @@
             <div class="flex items-center gap-1 shrink-0">
               <button id="wsSaveBtn" class="px-2 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[11px] font-semibold">Save</button>
               <button id="wsShareTopBtn" class="px-2 py-1.5 rounded-lg bg-sky-500/15 border border-sky-500/40 text-sky-300 text-[11px] font-semibold">Share</button>
+              <button id="wsCastBtn" class="px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-semibold">Cast</button>
               <button id="wsTransferBtn" class="px-2 py-1.5 rounded-lg bg-indigo-500/15 border border-indigo-500/40 text-indigo-300 text-[11px] font-semibold">Transfer</button>
               <button id="wsBookBtn" class="px-2 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-semibold">Book</button>
             </div>
@@ -794,6 +795,60 @@
         });
       }
 
+      // Characters that belong to the story itself and go wherever it goes.
+      function getCast(inst) {
+        if (!inst.cast) {
+          const w = (state.worlds || []).find(function (x) { return x.id === inst.worldId; }) || {};
+          inst.cast = JSON.parse(JSON.stringify((w.characters || []).filter(function (c) { return c.role === 'Imported Card'; })));
+        }
+        return inst.cast;
+      }
+
+      // Story cast first, then people who live in the current world.
+      function getStoryCharacters(inst) {
+        const w = (state.worlds || []).find(function (x) { return x.id === inst.worldId; }) || inst.worldSnapshot || {};
+        const cast = getCast(inst);
+        const names = cast.map(function (c) { return String(c.name).toLowerCase(); });
+        return cast.concat((w.characters || []).filter(function (c) { return !names.includes(String(c.name).toLowerCase()); }));
+      }
+
+      function openCastModal(editId) {
+        const inst = getActiveInstance();
+        if (!inst) return;
+        const cast = getCast(inst);
+        const ch = cast.find(function (c) { return c.id === editId; });
+        const field = 'w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white';
+        openModal('Story Cast',
+          '<p class="text-slate-400">These characters stay with this story, even in a new world.</p>' +
+          cast.map(function (c) {
+            return '<div class="flex items-center gap-2"><span class="flex-1 min-w-0 truncate text-white">' + escapeHtml(c.name) + '</span>' +
+              '<button class="cast-edit px-2 py-1 rounded-lg bg-slate-800 text-slate-200" data-id="' + escapeHtml(c.id) + '">Edit</button>' +
+              '<button class="cast-del px-2 py-1 rounded-lg bg-red-500/15 text-red-300" data-id="' + escapeHtml(c.id) + '">Del</button></div>';
+          }).join('') +
+          '<input id="castName" type="text" placeholder="Name" value="' + escapeHtml(ch ? ch.name : '') + '" class="' + field + '" />' +
+          '<textarea id="castInfo" rows="6" placeholder="Character info..." class="' + field + '">' + escapeHtml(ch ? ch.personality : '') + '</textarea>' +
+          '<button id="castSave" class="w-full py-2 rounded-xl bg-emerald-600 text-white font-semibold">' + (ch ? 'Save Changes' : 'Add Character') + '</button>'
+        );
+        function done() { inst.updatedAt = new Date().toISOString(); saveState(); renderWorkspace(); }
+        document.querySelectorAll('.cast-edit').forEach(function (b) {
+          b.addEventListener('click', function () { openCastModal(b.dataset.id); });
+        });
+        document.querySelectorAll('.cast-del').forEach(function (b) {
+          b.addEventListener('click', function () {
+            inst.cast = cast.filter(function (c) { return c.id !== b.dataset.id; });
+            done(); openCastModal();
+          });
+        });
+        document.getElementById('castSave').addEventListener('click', function () {
+          const name = document.getElementById('castName').value.trim();
+          if (!name) { showToast('Enter a name'); return; }
+          const info = document.getElementById('castInfo').value;
+          if (ch) { ch.name = name; ch.personality = info; }
+          else cast.push({ id: uid('char'), name: name, role: 'Story Cast', personality: info });
+          done(); openCastModal();
+        });
+      }
+
       function renderWorkspace() {
         const inst = getActiveInstance();
         if (!inst) return;
@@ -814,8 +869,7 @@
         }
 
         const pSel = document.getElementById('wsPersonaSelect');
-        const w = state.worlds.find(function (x) { return x.id === inst.worldId; }) || inst.worldSnapshot || {};
-        const chars = w.characters || [];
+        const chars = getStoryCharacters(inst);
         pSel.innerHTML = '<option value="Narrator">Narrator (3rd Person)</option>' +
           chars.map(function (c) {
             return '<option value="' + escapeHtml(c.name) + '">' + escapeHtml(c.name) + ' (3rd Person)</option>';
@@ -1000,9 +1054,6 @@
         if (!inst || !inp) return;
         let text = inp.value.trim();
         if (!text) return;
-        if (state.autoPrependOn && state.commandTabText) {
-          text = '[' + state.commandTabText + ']\n' + text;
-        }
         const msg = {
           id: uid('msg'),
           role: 'user',
@@ -1028,7 +1079,7 @@
         if (w.setting) parts.push('Setting: ' + w.setting);
         if (w.powerSystem) parts.push('Power system: ' + w.powerSystem);
         if (w.rules) parts.push('Rules: ' + w.rules);
-        (w.characters || []).forEach(function (c) {
+        getStoryCharacters(inst).forEach(function (c) {
           const info = ['role', 'age', 'appearance', 'personality', 'abilities', 'limits', 'notes']
             .filter(function (k) { return c[k]; })
             .map(function (k) { return k + ': ' + c[k]; })
@@ -1157,7 +1208,7 @@
         try {
           const mainPrompt = (getActivePromptTab() && getActivePromptTab().content) || 'Write in third-person past tense.';
           const recentText = inst.messages.slice(-4).map(function (m) { return m.text || ''; }).join('\n');
-          const baseSystem = mainPrompt + '\nPersona: ' + (inst.persona || 'Narrator') + ' (strict third-person).\n' +
+          const baseSystem = mainPrompt + (state.autoPrependOn && state.commandTabText ? '\nCommand: ' + state.commandTabText : '') + '\nPersona: ' + (inst.persona || 'Narrator') + ' (strict third-person).\n' +
             buildWorldContext(inst, recentText) +
             '\nThe story is already in progress. Carry on from the latest events and act on the newest user direction. Do not restart or repeat earlier chapters.';
           // A continued chapter is part of the history; a brand-new empty one is not.
@@ -1334,6 +1385,7 @@
               extraNotes: []
             };
             let openingText = '';
+            let storyCast = [];
 
             if (raw.format === 'chronicle_bundle' && raw.world) {
               worldObj.name = raw.world.name || worldName;
@@ -1341,7 +1393,7 @@
               worldObj.setting = raw.world.setting || '';
               worldObj.powerSystem = raw.world.power_system || '';
               worldObj.rules = Array.isArray(raw.world.rules) ? raw.world.rules.join('\n') : (raw.world.rules || '');
-              worldObj.characters = (raw.characters || []).map(function (c) {
+              storyCast = (raw.characters || []).map(function (c) {
                 return {
                   id: uid('char'),
                   name: c.name || 'Unnamed',
@@ -1375,20 +1427,18 @@
               const d = raw.data || raw;
               worldObj.name = d.name || worldName;
               worldObj.summary = d.creator_notes || '';
-              worldObj.setting = d.description || '';
-              worldObj.rules = d.system_prompt || '';
-              worldObj.characters.push({
+              storyCast.push({
                 id: uid('char'),
                 name: d.name || 'Main Character',
                 role: 'Imported Card',
                 age: '',
-                appearance: '',
+                appearance: d.description || '',
                 personality: d.personality || '',
                 abilities: '',
                 limits: '',
-                notes: d.post_history_instructions || ''
+                notes: [d.system_prompt, d.scenario, d.post_history_instructions].filter(Boolean).join('\n')
               });
-              openingText = d.first_mes || d.scenario || '';
+              openingText = d.first_mes || '';
             }
 
             state.worlds.push(worldObj);
@@ -1399,6 +1449,7 @@
               worldId: worldObj.id,
               name: worldObj.name + ' #1',
               persona: 'Narrator',
+              cast: storyCast,
               createdAt: now,
               updatedAt: now,
               worldSnapshot: JSON.parse(JSON.stringify(worldObj)),
@@ -1770,51 +1821,4 @@
             '<input id="ecName" type="text" value="' + escapeHtml(ch.name) + '" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />' +
             '<input id="ecRole" type="text" value="' + escapeHtml(ch.role || '') + '" placeholder="Role" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />' +
             '<textarea id="ecPers" rows="4" class="w-full rounded-xl bg-slate-900 border border-slate-700 p-3 text-xs text-white">' + escapeHtml(ch.personality || ch.appearance || '') + '</textarea>' +
-            '<button id="ecSave" class="w-full py-2 rounded-xl bg-emerald-600 text-white font-semibold">Save Character</button>' +
-            (otherWorlds.length ? '<div class="pt-2 border-t border-slate-800 space-y-1.5"><div class="text-[10px] text-slate-400 font-semibold">Share (Copy to another World)</div>' +
-              otherWorlds.map(function (ow) {
-                return '<button class="share-char-btn w-full py-2 rounded-xl bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 font-semibold text-left px-3" data-target-world="' + escapeHtml(ow.id) + '">→ Copy to ' + escapeHtml(ow.name) + '</button>';
-              }).join('') + '</div>' : '') +
-            '<button id="ecDel" class="w-full py-2 rounded-xl bg-red-500/15 border border-red-500/30 text-red-300 font-semibold">Delete Character</button>' +
-          '</div>'
-        );
-        document.getElementById('ecSave').addEventListener('click', function () {
-          ch.name = document.getElementById('ecName').value.trim() || ch.name;
-          ch.role = document.getElementById('ecRole').value.trim();
-          ch.personality = document.getElementById('ecPers').value;
-          saveState(); closeModal(); renderWorldsTab(); showToast('Character saved');
-        });
-        document.querySelectorAll('.share-char-btn').forEach(function (btn) {
-          btn.addEventListener('click', function () {
-            const tw = state.worlds.find(function (w) { return w.id === btn.dataset.targetWorld; });
-            if (!tw) return;
-            tw.characters = tw.characters || [];
-            const copy = JSON.parse(JSON.stringify(ch));
-            copy.id = uid('char');
-            tw.characters.push(copy);
-            saveState(); closeModal(); showToast('Copied "' + ch.name + '" to ' + tw.name);
-          });
-        });
-        document.getElementById('ecDel').addEventListener('click', function () {
-          world.characters = (world.characters || []).filter(function (c) { return c.id !== charId; });
-          saveState(); closeModal(); renderWorldsTab(); showToast('Character deleted');
-        });
-      }
-
-      function openLoreEntryModal(lbId, entryId) {
-        const lb = (state.lorebooks || []).find(function (x) { return x.id === lbId; });
-        const world = getActiveWorld();
-        if (!lb) return;
-        const existing = entryId ? (lb.entries || []).find(function (e) { return e.id === entryId; }) : null;
-        const en = existing || { title: '', keywords: [], category: 'Lore', content: '' };
-        const kwVal = Array.isArray(en.keywords) ? en.keywords.join(', ') : String(en.keywords || '');
-        const cats = ['Lore', 'Character', 'Location', 'Item', 'Faction', 'Magic / System', 'Event'];
-        const catOpts = cats.map(function (c) {
-          const sel = String(en.category || 'Lore').toLowerCase() === c.toLowerCase() ? ' selected' : '';
-          return '<option value="' + escapeHtml(c) + '"' + sel + '>' + escapeHtml(c) + '</option>';
-        }).join('');
-
-        openModal((existing ? 'Edit Entry — ' : 'New Entry — ') + lb.name,
-          '<div class="space-y-2.5">' +
-            '<div><label class="block text-[10px] text-slate-400 mb-1">Title / Name</label><input id="leTitle" type="text" value="' + escapeHtml(en.title || '') + '" placeholder="Entry title" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" /></div>' +
-            '<div><label class="block text-[10px] text-slate-400 mb-1">Categ
+            '<button id="ecSave" class="w-full py-2 rounded-xl bg-emerald-600 text-white font-semibold">Save 
