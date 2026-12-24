@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#0b0f17" />
+  <meta name="theme-color" content="#000000" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -60,6 +60,23 @@
       justify-content: flex-end;
       flex-shrink: 0;
     }
+    /* Look: true black, bigger text, roomier buttons */
+    html, body, body.bg-\[\#0b0f17\] { background: #000 !important; }
+    header, nav { background: #000 !important; border-color: #1c1c22 !important; }
+    [class*="bg-[#141d2e]"], [class*="bg-[#131b2b]"], [class*="bg-[#101827]"], [class*="bg-[#121926]"], [class*="bg-[#1a2234]"] { background: #0e0e12 !important; border-color: #24242c !important; box-shadow: none; }
+    [class*="bg-[#0e1522]"], [class*="bg-[#0b0f17]"] { background-color: #000 !important; }
+    input:not([type="range"]):not([type="checkbox"]), textarea, select { background: #121217 !important; border-color: #2c2c36 !important; }
+    input:focus, textarea:focus, select:focus { outline: none; border-color: #6366f1 !important; }
+    .text-\[9px\], .text-\[10px\] { font-size: 12px !important; line-height: 1.4; }
+    .text-\[11px\] { font-size: 13px !important; line-height: 1.45; }
+    .text-xs { font-size: 14px !important; line-height: 1.5; }
+    .text-sm { font-size: 16px !important; }
+    .prose-story { font-size: 1.1rem; line-height: 1.8; }
+    button { transition: transform .08s ease, filter .15s ease; }
+    button:active { transform: scale(.96); filter: brightness(1.2); }
+    header button { min-height: 38px; }
+    .nav-btn { min-height: 60px; }
+    ::-webkit-scrollbar-track { background: #000; }
   </style>
 </head>
 <body class="bg-[#0b0f17] text-slate-200 flex flex-col min-h-dvh h-dvh overflow-hidden">
@@ -98,7 +115,7 @@
         <header class="px-4 pt-3 pb-3 border-b border-slate-800/80 bg-[#0e1522] flex items-center justify-between gap-2 shrink-0">
           <div class="min-w-0">
             <h1 class="text-base font-bold text-white tracking-tight">ChronicleForge</h1>
-            <p class="text-[11px] text-slate-400 truncate">Story Worlds · Newest first</p>
+            <p class="text-[11px] text-slate-400 truncate">Newest first</p>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <label for="globalImportInput" class="cursor-pointer px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-semibold">
@@ -116,7 +133,7 @@
       <!-- View B: Active Writing Workspace -->
       <div id="writeWorkspaceView" class="hidden flex-1 flex flex-col overflow-hidden">
         <header class="px-3 py-2.5 border-b border-slate-800/90 bg-[#0e1522] shrink-0">
-          <div class="flex items-center justify-between gap-2">
+          <div class="flex flex-col gap-2">
             <div class="flex items-center gap-2 min-w-0">
               <button id="wsBackBtn" class="p-2 -ml-1 rounded-xl hover:bg-slate-800 text-slate-300 text-sm font-bold" title="Back to Story Worlds">←</button>
               <div class="min-w-0">
@@ -124,7 +141,7 @@
                 <p id="wsSubtitle" class="text-[10px] text-slate-400 truncate">World Template</p>
               </div>
             </div>
-            <div class="flex items-center gap-1 shrink-0">
+            <div class="grid grid-cols-5 gap-1.5">
               <button id="wsSaveBtn" class="px-2 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[11px] font-semibold">Save</button>
               <button id="wsShareTopBtn" class="px-2 py-1.5 rounded-lg bg-sky-500/15 border border-sky-500/40 text-sky-300 text-[11px] font-semibold">Share</button>
               <button id="wsCastBtn" class="px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-semibold">Cast</button>
@@ -245,7 +262,7 @@
     <section id="tab-scenarios" class="hidden-tab flex-1 flex flex-col overflow-hidden">
       <header class="px-4 py-3 border-b border-slate-800 bg-[#0e1522] flex items-center justify-between gap-2 shrink-0">
         <h2 class="text-sm font-bold text-white">Scenarios &amp; Books</h2>
-        <button id="btnNewScenarioTpl" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">+ Template</button>
+        <button id="btnNewScenarioTpl" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">+ New</button>
       </header>
       <div id="scenariosContent" class="flex-1 overflow-y-auto p-4 space-y-4"></div>
     </section>
@@ -312,7 +329,6 @@
 
       let dbHandle = null;
       let state = null;
-      let pendingAttachment = null;
       let loreSearchQuery = '';
       let apiTestResult = null;
       let availableModels = [];
@@ -320,6 +336,7 @@
       let expandedLorebookIds = {};
       let expandedLoreEntryIds = {};
       let activeAbortController = null;
+      let pendingAttachment = null;
 
       function uid(prefix) {
         return (prefix || 'id') + '_' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
@@ -383,22 +400,6 @@
           setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
         } catch (err) {
           showToast('Download failed: ' + err.message);
-        }
-      }
-
-      function copyToClipboard(text) {
-        try {
-          const ta = document.createElement('textarea');
-          ta.value = text;
-          ta.style.position = 'fixed';
-          ta.style.opacity = '0';
-          document.body.appendChild(ta);
-          ta.select();
-          document.execCommand('copy');
-          document.body.removeChild(ta);
-          showToast('Copied to clipboard');
-        } catch (err) {
-          showToast('Copy failed');
         }
       }
 
@@ -574,8 +575,7 @@
               ]
             }
           ],
-          books: [],
-          imageHistory: []
+          books: []
         };
       }
 
@@ -622,6 +622,8 @@
         } catch (e) {}
         return buildSeedState();
       }
+
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
 
       function saveState() {
         try { window.localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
@@ -933,18 +935,18 @@
       function renderComposerBadges() {
         const bar = document.getElementById('composerExtras');
         const cmdB = document.getElementById('composerCmdBadge');
-        const attB = document.getElementById('composerAttachBadge');
-        const attN = document.getElementById('composerAttachName');
         const cmdBtn = document.getElementById('btnBarCmd');
         if (cmdBtn) {
           cmdBtn.className = 'w-9 h-8 flex items-center justify-center rounded-lg text-sm shrink-0 ' + (state.autoPrependOn ? 'bg-amber-500/25 text-amber-300 border border-amber-500/40' : 'bg-slate-800/90 hover:bg-slate-700 text-slate-300');
         }
-        const showCmd = !!state.autoPrependOn;
+        const attB = document.getElementById('composerAttachBadge');
+        const attN = document.getElementById('composerAttachName');
         const showAtt = !!pendingAttachment;
+        attB.classList.toggle('hidden', !showAtt);
+        if (showAtt) attN.textContent = pendingAttachment.name;
+        const showCmd = !!state.autoPrependOn;
         bar.classList.toggle('hidden', !showCmd && !showAtt);
         cmdB.classList.toggle('hidden', !showCmd);
-        attB.classList.toggle('hidden', !showAtt);
-        if (showAtt && attN) attN.textContent = pendingAttachment.name;
       }
 
       function renderChatStream(keepPlace) {
@@ -976,8 +978,8 @@
                   '<button class="msg-del-btn px-2 py-0.5 rounded bg-red-500/15 text-[10px] text-red-300" data-msg-del="' + escapeHtml(m.id) + '">Del</button>' +
                 '</div>' +
               '</div>' +
+            (m.image ? '<img src="' + escapeHtml(m.image) + '" alt="Attached picture" class="mb-2 max-h-48 rounded-xl" />' : '') +
               '<div class="prose-story text-slate-200">' + storyHtml(m.text) + '</div>' +
-              (m.attachmentName ? '<div class="mt-2 text-[10px] text-sky-300">📎 ' + escapeHtml(m.attachmentName) + '</div>' : '') +
             '</article>';
           }
           return '<article class="rounded-2xl bg-[#121926] border border-slate-800 p-4">' +
@@ -1065,12 +1067,12 @@
         const inp = document.getElementById('composerInput');
         if (!inst || !inp) return;
         let text = inp.value.trim();
-        if (!text) return;
+        if (!text && !pendingAttachment) return;
         const msg = {
           id: uid('msg'),
           role: 'user',
-          text: text,
-          attachmentName: pendingAttachment ? pendingAttachment.name : '',
+          text: text || '(picture)',
+          image: pendingAttachment ? pendingAttachment.data : '',
           createdAt: new Date().toISOString()
         };
         inst.messages.push(msg);
@@ -1127,7 +1129,7 @@
           if (!m || m.id === skipId || !String(m.text || '').trim()) continue;
           if (turns.length && used + m.text.length > budget) break;
           used += m.text.length;
-          turns.unshift({ id: m.id, role: m.role === 'ai' ? 'assistant' : 'user', content: m.text });
+          turns.unshift({ id: m.id, role: m.role === 'ai' ? 'assistant' : 'user', content: m.text, image: m.image });
         }
         return turns;
       }
@@ -1220,7 +1222,7 @@
         try {
           const mainPrompt = (getActivePromptTab() && getActivePromptTab().content) || 'Write in third-person past tense.';
           const recentText = inst.messages.slice(-4).map(function (m) { return m.text || ''; }).join('\n');
-          const baseSystem = mainPrompt + (state.autoPrependOn && state.commandTabText ? '\nCommand: ' + state.commandTabText : '') + '\nPersona: ' + (inst.persona || 'Narrator') + ' (strict third-person).\n' +
+          const baseSystem = mainPrompt + '\nPersona: ' + (inst.persona || 'Narrator') + ' (strict third-person).\n' +
             buildWorldContext(inst, recentText) +
             '\nThe story is already in progress. Carry on from the latest events and act on the newest user direction. Do not restart or repeat earlier chapters.';
           // A continued chapter is part of the history; a brand-new empty one is not.
@@ -1230,13 +1232,46 @@
             .filter(function (m) { return m.role === 'ai' && m.id !== targetMsg.id && m.summary && !sentIds.includes(m.id); })
             .map(function (m) { return (m.title || 'Chapter') + ': ' + m.summary; })
             .join('\n');
+          // Only the three newest pictures are sent, to keep the cost down.
+          const withPictures = history.filter(function (h) { return h.image; }).slice(-3);
           const chatMessages = [{ role: 'system', content: baseSystem + (summaries ? '\nSummaries of older chapters:\n' + summaries : '') }]
-            .concat(history.map(function (h) { return { role: h.role, content: h.content }; }));
+            .concat(history.map(function (h) {
+              if (!withPictures.includes(h)) return { role: h.role, content: h.content };
+              return { role: h.role, content: [{ type: 'text', text: h.content }, { type: 'image_url', image_url: { url: h.image } }] };
+            }));
           const newest = chatMessages[chatMessages.length - 1];
           if (isContinue) {
             chatMessages.push({ role: 'user', content: 'Continue the latest chapter smoothly from exactly where it stopped.' });
           } else if (newest.role !== 'user') {
             chatMessages.push({ role: 'user', content: promptText || 'Write the next chapter.' });
+          }
+
+          // The command goes right in front of the newest message. Only the AI sees it; it is never saved.
+          if (state.autoPrependOn && String(state.commandTabText || '').trim()) {
+            const last = chatMessages[chatMessages.length - 1];
+            const add = function (t) { return state.commandTabText + '\n\n' + t; };
+            last.content = Array.isArray(last.content)
+              ? [{ type: 'text', text: add(last.content[0].text) }].concat(last.content.slice(1))
+              : add(last.content);
+          }
+
+          const body = {
+            model: state.textApi.model || 'google/gemini-2.5-flash',
+            stream: useStream,
+            messages: chatMessages,
+            max_tokens: Number(state.samplers.max_tokens) || 4000,
+            temperature: Number(state.samplers.temperature),
+            frequency_penalty: Number(state.samplers.frequency_penalty),
+            presence_penalty: Number(state.samplers.presence_penalty),
+            top_p: Number(state.samplers.top_p)
+          };
+          // Extra settings OpenRouter understands. Other providers may reject them.
+          if (base.includes('openrouter.ai')) {
+            ['top_k', 'repetition_penalty', 'min_p', 'top_a'].forEach(function (k) {
+              if (Number.isFinite(Number(state.samplers[k]))) body[k] = Number(state.samplers[k]);
+            });
+            const effort = String(state.samplers.reasoning_effort || '').toLowerCase();
+            if (effort) body.reasoning = { effort: effort === 'extreme' ? 'xhigh' : effort };
           }
 
           const res = await fetch(base + '/chat/completions', {
@@ -1246,16 +1281,7 @@
               'Content-Type': 'application/json',
               'Authorization': 'Bearer ' + apiKey
             },
-            body: JSON.stringify({
-              model: state.textApi.model || 'google/gemini-2.5-flash',
-              stream: useStream,
-              messages: chatMessages,
-              max_tokens: Number(state.samplers.max_tokens) || 4000,
-              temperature: Number(state.samplers.temperature),
-              frequency_penalty: Number(state.samplers.frequency_penalty),
-              presence_penalty: Number(state.samplers.presence_penalty),
-              top_p: Number(state.samplers.top_p)
-            })
+            body: JSON.stringify(body)
           });
 
           if (!res.ok) {
@@ -1952,6 +1978,55 @@
         ev.target.value = '';
       }
 
+      function openScenarioEditor(t) {
+        const field = 'w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white';
+        const ch = (t && t.cast && t.cast[0]) || {};
+        const worldId = t ? t.worldId : state.activeWorldId;
+        openModal(t ? 'Edit Scenario' : 'New Scenario',
+          '<input id="scName" type="text" placeholder="Scenario name" value="' + escapeHtml(t ? t.name : '') + '" class="' + field + '" />' +
+          '<label class="block text-slate-400">World</label>' +
+          '<select id="scWorld" class="' + field + '">' + state.worlds.map(function (w) {
+            return '<option value="' + escapeHtml(w.id) + '"' + (w.id === worldId ? ' selected' : '') + '>' + escapeHtml(w.name) + '</option>';
+          }).join('') + '</select>' +
+          '<textarea id="scOpening" rows="6" placeholder="First message of the story..." class="' + field + '">' + escapeHtml(t ? t.openingText : '') + '</textarea>' +
+          '<input id="scCharName" type="text" placeholder="Main character name" value="' + escapeHtml(ch.name || '') + '" class="' + field + '" />' +
+          '<textarea id="scCharInfo" rows="6" placeholder="Character info..." class="' + field + '">' + escapeHtml(ch.personality || '') + '</textarea>' +
+          '<button id="scSave" class="w-full py-2 rounded-xl bg-emerald-600 text-white font-semibold">Save Scenario</button>'
+        );
+        document.getElementById('scSave').addEventListener('click', function () {
+          const val = function (id) { return document.getElementById(id).value; };
+          const target = t || { id: uid('stpl') };
+          target.name = val('scName').trim() || 'Untitled Scenario';
+          target.worldId = val('scWorld');
+          target.openingText = val('scOpening');
+          target.hook = target.openingText.slice(0, 120);
+          const rest = (target.cast || []).slice(1);
+          const name = val('scCharName').trim();
+          target.cast = name ? [Object.assign({ id: uid('char'), role: 'Story Cast' }, ch, { name: name, personality: val('scCharInfo') })].concat(rest) : rest;
+          if (!t) state.scenarioTemplates.push(target);
+          saveState(); closeModal(); renderScenariosTab(); showToast('Scenario saved');
+        });
+      }
+
+      function startScenario(t) {
+        const w = state.worlds.find(function (x) { return x.id === t.worldId; }) || getActiveWorld() || state.worlds[0];
+        if (!w) { showToast('Create a world first'); return; }
+        const now = new Date().toISOString();
+        const inst = {
+          id: uid('inst'), worldId: w.id, name: t.name, persona: 'Narrator', createdAt: now, updatedAt: now,
+          cast: JSON.parse(JSON.stringify(t.cast || [])),
+          worldSnapshot: JSON.parse(JSON.stringify(w)),
+          messages: []
+        };
+        if (String(t.openingText || '').trim()) {
+          inst.messages.push({ id: uid('msg'), role: 'ai', title: 'Opening', text: t.openingText, summary: makeSummary20(t.openingText), createdAt: now });
+        }
+        state.instances.push(inst);
+        state.activeInstanceId = inst.id;
+        saveState();
+        switchTab('write');
+      }
+
       function renderScenariosTab() {
         const box = document.getElementById('scenariosContent');
         if (!box) return;
@@ -1975,13 +2050,33 @@
           '<div class="space-y-2.5">' +
             '<h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Scenario Templates (' + tpls.length + ')</h3>' +
             (tpls.map(function (t) {
-              return '<div class="rounded-2xl bg-[#141d2e] border border-slate-800 p-3.5">' +
+              const id = escapeHtml(t.id);
+              return '<div class="rounded-2xl bg-[#141d2e] border border-slate-800 p-3.5 space-y-2">' +
                 '<h4 class="text-sm font-bold text-white">' + escapeHtml(t.name) + '</h4>' +
-                '<p class="text-xs text-slate-400 mt-1">' + escapeHtml(t.hook || '') + '</p>' +
+                '<p class="text-xs text-slate-400">' + escapeHtml(t.hook || (t.openingText || '').slice(0, 120)) + '</p>' +
+                '<div class="flex gap-1.5">' +
+                  '<button class="tpl-start flex-1 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold" data-id="' + id + '">Start Story</button>' +
+                  '<button class="tpl-edit px-3 py-2 rounded-lg bg-slate-800 text-slate-200 text-xs" data-id="' + id + '">Edit</button>' +
+                  '<button class="tpl-del px-3 py-2 rounded-lg bg-red-500/15 text-red-300 text-xs" data-id="' + id + '">Del</button>' +
+                '</div>' +
               '</div>';
             }).join('') || '<div class="text-xs text-slate-500 py-4">No templates yet.</div>') +
           '</div>';
 
+        ['start', 'edit', 'del'].forEach(function (action) {
+          box.querySelectorAll('.tpl-' + action).forEach(function (b) {
+            b.addEventListener('click', function () {
+              const t = state.scenarioTemplates.find(function (x) { return x.id === b.dataset.id; });
+              if (!t) return;
+              if (action === 'start') startScenario(t);
+              else if (action === 'edit') openScenarioEditor(t);
+              else if (confirm('Delete "' + t.name + '"?')) {
+                state.scenarioTemplates = state.scenarioTemplates.filter(function (x) { return x !== t; });
+                saveState(); renderScenariosTab();
+              }
+            });
+          });
+        });
         box.querySelectorAll('.bk-read-btn').forEach(function (b) {
           b.addEventListener('click', function () {
             const bk = state.books.find(function (x) { return x.id === b.dataset.bkRead; });
@@ -2064,19 +2159,59 @@
         });
       }
 
-      // Last picture made, and whether one is on the way. Kept in memory so big images don't fill up storage.
-      let lastImage = '';
+      // Pictures are kept apart from the stories so they don't bloat story saves.
+      let gallery = [];
       let lastImagePrompt = '';
       let imageBusy = false;
+      let imageError = '';
+
+      function loadGallery() {
+        if (!dbHandle) return;
+        try {
+          const req = dbHandle.transaction(DB_STORE, 'readonly').objectStore(DB_STORE).get('gallery');
+          req.onsuccess = function () {
+            if (Array.isArray(req.result)) gallery = gallery.concat(req.result);
+            showImageResult();
+          };
+        } catch (e) {}
+      }
+
+      function saveGallery() {
+        if (!dbHandle) return;
+        try { dbHandle.transaction(DB_STORE, 'readwrite').objectStore(DB_STORE).put(gallery, 'gallery'); } catch (e) {}
+      }
+
+      // Until an image key is added, use the OpenRouter key already saved for writing.
+      function imageSettings() {
+        const img = state.imageApi;
+        if (!img.apiKey && state.textApi.apiKey && String(state.textApi.baseUrl).includes('openrouter.ai')) {
+          return { baseUrl: state.textApi.baseUrl, apiKey: state.textApi.apiKey, model: 'google/gemini-2.5-flash-image' };
+        }
+        return img;
+      }
 
       function showImageResult() {
         const out = document.getElementById('imgResult');
         const btn = document.getElementById('btnMakeImage');
         if (btn) { btn.disabled = imageBusy; btn.textContent = imageBusy ? 'Creating… this can take a minute' : 'Create Image'; }
-        if (out) out.innerHTML = lastImage
-          ? '<img src="' + escapeHtml(lastImage) + '" alt="Generated scene" class="w-full rounded-xl" />' +
-            '<a href="' + escapeHtml(lastImage) + '" download="scene.png" class="block text-center py-2 rounded-xl bg-slate-800 text-sky-300 text-xs font-semibold">Save Image</a>'
-          : '';
+        if (!out) return;
+        out.innerHTML =
+          (imageError ? '<div class="rounded-xl bg-red-500/15 border border-red-500/40 p-3 text-xs text-red-200 whitespace-pre-wrap">' + escapeHtml(imageError) + '</div>' : '') +
+          (gallery.length ? gallery.map(function (g, i) {
+            return '<div class="space-y-1.5">' +
+              '<img src="' + escapeHtml(g.src) + '" alt="' + escapeHtml(g.prompt) + '" class="w-full rounded-xl" />' +
+              '<div class="flex gap-1.5">' +
+                '<a href="' + escapeHtml(g.src) + '" download="scene.png" class="flex-1 text-center py-2 rounded-xl bg-slate-800 text-sky-300 text-xs font-semibold">Save to Phone</a>' +
+                '<button class="img-del px-3 py-2 rounded-xl bg-red-500/15 text-red-300 text-xs" data-i="' + i + '">Delete</button>' +
+              '</div>' +
+            '</div>';
+          }).join('') : '<div class="text-center py-10 text-xs text-slate-500 border border-dashed border-slate-800 rounded-xl">Your images will show up here.</div>');
+        out.querySelectorAll('.img-del').forEach(function (b) {
+          b.addEventListener('click', function () {
+            gallery.splice(Number(b.dataset.i), 1);
+            saveGallery(); showImageResult();
+          });
+        });
       }
 
       async function makeImage() {
@@ -2084,10 +2219,10 @@
         const base = document.getElementById('imgApiBase').value.trim().replace(/\/+$/, '');
         const key = document.getElementById('imgApiKey').value.trim();
         const model = document.getElementById('imgApiModel').value.trim();
-        if (!prompt) { showToast('Type a prompt first'); return; }
-        if (!base || !key || !model) { showToast('Fill in the Image API boxes first'); return; }
-        state.imageApi.baseUrl = base; state.imageApi.apiKey = key; state.imageApi.model = model;
-        saveState();
+        imageError = '';
+        if (!prompt) imageError = 'Type what you want to see first.';
+        else if (!base || !key || !model) imageError = 'Fill in the three boxes under Image API Profile. Your OpenRouter key works there.';
+        if (imageError) { showImageResult(); return; }
         imageBusy = true; showImageResult();
         try {
           // OpenRouter and OpenAI use different addresses for images.
@@ -2097,13 +2232,16 @@
             headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
             body: JSON.stringify({ model: model, prompt: prompt })
           });
-          if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + (await res.text()).slice(0, 200));
+          if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + (await res.text()).slice(0, 300));
           const item = ((await res.json()).data || [])[0] || {};
-          if (item.b64_json) lastImage = 'data:' + (item.media_type || 'image/png') + ';base64,' + item.b64_json;
-          else if (item.url) lastImage = item.url;
-          else throw new Error('No image came back. Check the model name.');
+          let src = item.url || '';
+          if (item.b64_json) src = 'data:' + (item.media_type || 'image/png') + ';base64,' + item.b64_json;
+          if (!src) throw new Error('No image came back. Check the model name.');
+          gallery.unshift({ src: src, prompt: prompt });
+          gallery = gallery.slice(0, 30);
+          saveGallery();
         } catch (err) {
-          openModal('Image failed', '<div class="text-red-200 whitespace-pre-wrap">' + escapeHtml(err.message || String(err)) + '</div>');
+          imageError = 'Image failed: ' + (err.message || String(err));
         }
         imageBusy = false; showImageResult();
       }
@@ -2111,11 +2249,12 @@
       function renderImagingTab() {
         const box = document.getElementById('imagingContent');
         if (!box) return;
+        const api = imageSettings();
         box.innerHTML = '<div class="rounded-2xl bg-[#141d2e] border border-slate-800 p-4 space-y-3">' +
           '<div class="text-xs font-bold text-white">Image API Profile</div>' +
-          '<input id="imgApiBase" type="text" value="' + escapeHtml(state.imageApi.baseUrl) + '" placeholder="Base URL" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />' +
-          '<input id="imgApiKey" type="password" value="' + escapeHtml(state.imageApi.apiKey) + '" placeholder="Image API Key" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />' +
-          '<input id="imgApiModel" type="text" value="' + escapeHtml(state.imageApi.model) + '" placeholder="Model slug" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />' +
+          '<input id="imgApiBase" type="text" value="' + escapeHtml(api.baseUrl) + '" placeholder="Base URL" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />' +
+          '<input id="imgApiKey" type="password" value="' + escapeHtml(api.apiKey) + '" placeholder="Image API Key" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />' +
+          '<input id="imgApiModel" type="text" value="' + escapeHtml(api.model) + '" placeholder="Model slug" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />' +
           '<button id="btnSaveImgApi" class="w-full py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">Save Image API</button>' +
         '</div>' +
         '<div class="rounded-2xl bg-[#141d2e] border border-slate-800 p-4 space-y-2.5">' +
@@ -2123,8 +2262,8 @@
           '<textarea id="imgPromptBox" rows="4" placeholder="Describe the scene or pull active cast..." class="w-full rounded-xl bg-slate-900 border border-slate-700 p-2.5 text-xs text-white"></textarea>' +
           '<button id="btnPullCast" class="w-full py-2 rounded-xl bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 text-xs font-semibold">Pull Active Scenario Cast</button>' +
           '<button id="btnMakeImage" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold">Create Image</button>' +
-          '<div id="imgResult" class="space-y-2"></div>' +
-        '</div>';
+        '</div>' +
+        '<div class="space-y-3"><div class="text-xs font-bold text-white">Your Images</div><div id="imgResult" class="space-y-4"></div></div>';
         const promptBox = document.getElementById('imgPromptBox');
         promptBox.value = lastImagePrompt;
         promptBox.addEventListener('input', function () { lastImagePrompt = promptBox.value; });
@@ -2268,7 +2407,7 @@
           showToast('Command saved');
         });
         document.getElementById('btnExportBackup').addEventListener('click', function () {
-          downloadFile('chronicleforge_backup.json', JSON.stringify(state, null, 2), 'application/json');
+          downloadFile('chronicleforge_backup.json', JSON.stringify(state, function (k, v) { return k === 'apiKey' ? '' : v; }, 2), 'application/json');
           showToast('Backup exported');
         });
         document.getElementById('importBackupInput').addEventListener('change', function (e) {
@@ -2278,7 +2417,11 @@
           r.onload = function (ev) {
             try {
               const p = JSON.parse(ev.target.result);
-              if (p && p.worlds) { state = p; saveState(); switchTab('write'); showToast('Backup restored'); }
+              if (p && p.worlds) {
+                ['textApi', 'imageApi'].forEach(function (k) {
+                  if (state[k] && state[k].apiKey) { p[k] = p[k] || Object.assign({}, state[k]); if (!p[k].apiKey) p[k].apiKey = state[k].apiKey; }
+                });
+                state = p; saveState(); switchTab('write'); showToast('Backup restored'); }
             } catch (err) { showToast('Invalid backup JSON'); }
           };
           r.readAsText(f);
@@ -2326,8 +2469,26 @@
         });
         document.getElementById('replyAttachInput').addEventListener('change', function (e) {
           const f = e.target.files && e.target.files[0];
-          if (f) { pendingAttachment = { name: f.name }; renderComposerBadges(); }
           e.target.value = '';
+          if (!f) return;
+          // Shrink the photo so it is cheap to send and light to store.
+          const url = URL.createObjectURL(f);
+          const img = new Image();
+          img.onload = function () {
+            const k = Math.min(1, 1024 / Math.max(img.width, img.height));
+            const c = document.createElement('canvas');
+            c.width = Math.round(img.width * k);
+            c.height = Math.round(img.height * k);
+            const g = c.getContext('2d');
+            g.fillStyle = '#fff';
+            g.fillRect(0, 0, c.width, c.height);
+            g.drawImage(img, 0, 0, c.width, c.height);
+            pendingAttachment = { name: f.name, data: c.toDataURL('image/jpeg', 0.85) };
+            URL.revokeObjectURL(url);
+            renderComposerBadges();
+          };
+          img.onerror = function () { URL.revokeObjectURL(url); showToast('Could not read that picture'); };
+          img.src = url;
         });
         document.getElementById('composerAttachClear').addEventListener('click', function () {
           pendingAttachment = null; renderComposerBadges();
@@ -2351,7 +2512,7 @@
         composerInput.addEventListener('input', syncComposerExpansion);
         document.getElementById('btnBarSend').addEventListener('click', function () {
           const text = (composerInput.value || '').trim();
-          if (text.length > 0) {
+          if (text.length > 0 || pendingAttachment) {
             handleSendTurn().then(syncComposerExpansion);
           } else {
             generateAiTurn('', true);
@@ -2404,9 +2565,7 @@
           btn.addEventListener('click', function () { state.worldSubTab = btn.dataset.wsub; saveState(); renderWorldsTab(); });
         });
         document.getElementById('btnNewScenarioTpl').addEventListener('click', function () {
-          const aw = getActiveWorld();
-          state.scenarioTemplates.push({ id: uid('stpl'), worldId: aw ? aw.id : '', name: 'Scenario ' + (state.scenarioTemplates.length + 1), hook: 'Custom starting hook.', openingText: '' });
-          saveState(); renderScenariosTab(); showToast('Template added');
+          openScenarioEditor(null);
         });
       }
 
@@ -2414,6 +2573,7 @@
         dbHandle = await initIndexedDB();
         state = await loadState();
         bindEvents();
+        loadGallery();
         switchTab(state.activeTab || 'write');
       }
 
