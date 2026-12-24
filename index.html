@@ -23,6 +23,7 @@
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       overscroll-behavior-y: contain;
     }
+    .dialogue { color: #f59e0b; }
     .prose-story {
       white-space: pre-wrap;
       word-break: break-word;
@@ -322,6 +323,13 @@
 
       function uid(prefix) {
         return (prefix || 'id') + '_' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
+      }
+
+      // Story text with anything inside quotation marks shown in the dialogue color.
+      function storyHtml(text) {
+        return String(text || '').split(/(“[^”\n]*”|"[^"\n]*")/).map(function (part, i) {
+          return i % 2 ? '<span class="dialogue">' + escapeHtml(part) + '</span>' : escapeHtml(part);
+        }).join('');
       }
 
       function escapeHtml(str) {
@@ -968,7 +976,7 @@
                   '<button class="msg-del-btn px-2 py-0.5 rounded bg-red-500/15 text-[10px] text-red-300" data-msg-del="' + escapeHtml(m.id) + '">Del</button>' +
                 '</div>' +
               '</div>' +
-              '<div class="prose-story text-slate-200">' + escapeHtml(m.text) + '</div>' +
+              '<div class="prose-story text-slate-200">' + storyHtml(m.text) + '</div>' +
               (m.attachmentName ? '<div class="mt-2 text-[10px] text-sky-300">📎 ' + escapeHtml(m.attachmentName) + '</div>' : '') +
             '</article>';
           }
@@ -985,7 +993,7 @@
               '</div>' +
             '</div>' +
             (m.summary ? '<details class="mb-3 rounded-xl bg-slate-900/80 border border-slate-800 px-3 py-1.5 text-[11px] text-slate-400"><summary class="cursor-pointer font-medium text-indigo-300">Rolling 20% Summary</summary><p class="mt-1.5 text-slate-300">' + escapeHtml(m.summary) + '</p></details>' : '') +
-            '<div class="prose-story">' + escapeHtml(m.text) + '</div>' +
+            '<div class="prose-story">' + storyHtml(m.text) + '</div>' +
             (isLastAi ? '<div class="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between gap-2">' +
               '<span class="text-[10px] text-slate-500">Latest chapter</span>' +
               '<div class="flex items-center gap-2">' +
@@ -1291,7 +1299,7 @@
                     out += piece;
                     targetMsg.text = basePrefixText + out;
                     if (liveEl) {
-                      liveEl.textContent = out;
+                      liveEl.innerHTML = storyHtml(out);
                     }
                   }
                 } catch (parseErr) {}
@@ -1979,7 +1987,7 @@
             const bk = state.books.find(function (x) { return x.id === b.dataset.bkRead; });
             if (!bk) return;
             const full = bk.chapters.map(function (c) { return c.title + '\n\n' + c.text; }).join('\n\n---\n\n');
-            openModal(bk.title, '<div class="prose-story max-h-[65vh] overflow-y-auto">' + escapeHtml(full) + '</div>');
+            openModal(bk.title, '<div class="prose-story max-h-[65vh] overflow-y-auto">' + storyHtml(full) + '</div>');
           });
         });
         box.querySelectorAll('.bk-txt-btn').forEach(function (b) {
@@ -2056,6 +2064,50 @@
         });
       }
 
+      // Last picture made, and whether one is on the way. Kept in memory so big images don't fill up storage.
+      let lastImage = '';
+      let lastImagePrompt = '';
+      let imageBusy = false;
+
+      function showImageResult() {
+        const out = document.getElementById('imgResult');
+        const btn = document.getElementById('btnMakeImage');
+        if (btn) { btn.disabled = imageBusy; btn.textContent = imageBusy ? 'Creating… this can take a minute' : 'Create Image'; }
+        if (out) out.innerHTML = lastImage
+          ? '<img src="' + escapeHtml(lastImage) + '" alt="Generated scene" class="w-full rounded-xl" />' +
+            '<a href="' + escapeHtml(lastImage) + '" download="scene.png" class="block text-center py-2 rounded-xl bg-slate-800 text-sky-300 text-xs font-semibold">Save Image</a>'
+          : '';
+      }
+
+      async function makeImage() {
+        const prompt = document.getElementById('imgPromptBox').value.trim();
+        const base = document.getElementById('imgApiBase').value.trim().replace(/\/+$/, '');
+        const key = document.getElementById('imgApiKey').value.trim();
+        const model = document.getElementById('imgApiModel').value.trim();
+        if (!prompt) { showToast('Type a prompt first'); return; }
+        if (!base || !key || !model) { showToast('Fill in the Image API boxes first'); return; }
+        state.imageApi.baseUrl = base; state.imageApi.apiKey = key; state.imageApi.model = model;
+        saveState();
+        imageBusy = true; showImageResult();
+        try {
+          // OpenRouter and OpenAI use different addresses for images.
+          const path = base.includes('openrouter.ai') ? '/images' : '/images/generations';
+          const res = await fetch(base + path, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+            body: JSON.stringify({ model: model, prompt: prompt })
+          });
+          if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + (await res.text()).slice(0, 200));
+          const item = ((await res.json()).data || [])[0] || {};
+          if (item.b64_json) lastImage = 'data:' + (item.media_type || 'image/png') + ';base64,' + item.b64_json;
+          else if (item.url) lastImage = item.url;
+          else throw new Error('No image came back. Check the model name.');
+        } catch (err) {
+          openModal('Image failed', '<div class="text-red-200 whitespace-pre-wrap">' + escapeHtml(err.message || String(err)) + '</div>');
+        }
+        imageBusy = false; showImageResult();
+      }
+
       function renderImagingTab() {
         const box = document.getElementById('imagingContent');
         if (!box) return;
@@ -2070,7 +2122,14 @@
           '<div class="text-xs font-bold text-white">Scene Prompt Builder</div>' +
           '<textarea id="imgPromptBox" rows="4" placeholder="Describe the scene or pull active cast..." class="w-full rounded-xl bg-slate-900 border border-slate-700 p-2.5 text-xs text-white"></textarea>' +
           '<button id="btnPullCast" class="w-full py-2 rounded-xl bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 text-xs font-semibold">Pull Active Scenario Cast</button>' +
+          '<button id="btnMakeImage" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold">Create Image</button>' +
+          '<div id="imgResult" class="space-y-2"></div>' +
         '</div>';
+        const promptBox = document.getElementById('imgPromptBox');
+        promptBox.value = lastImagePrompt;
+        promptBox.addEventListener('input', function () { lastImagePrompt = promptBox.value; });
+        document.getElementById('btnMakeImage').addEventListener('click', makeImage);
+        showImageResult();
         document.getElementById('btnSaveImgApi').addEventListener('click', function () {
           state.imageApi.baseUrl = document.getElementById('imgApiBase').value.trim();
           state.imageApi.apiKey = document.getElementById('imgApiKey').value.trim();
@@ -2080,8 +2139,8 @@
         document.getElementById('btnPullCast').addEventListener('click', function () {
           const inst = getActiveInstance();
           const w = inst ? (inst.worldSnapshot || {}) : (getActiveWorld() || {});
-          const cast = (w.characters || []).map(function (c) { return c.name + ' (' + (c.appearance || c.personality || '').slice(0, 60) + ')'; }).join(', ');
-          document.getElementById('imgPromptBox').value = 'Cinematic illustration in ' + (w.name || 'the world') + '. Cast: ' + (cast || 'Main character');
+          const cast = (inst ? getStoryCharacters(inst) : (w.characters || [])).map(function (c) { return c.name + ' (' + (c.appearance || c.personality || '').slice(0, 60) + ')'; }).join(', ');
+          lastImagePrompt = document.getElementById('imgPromptBox').value = 'Cinematic illustration in ' + (w.name || 'the world') + '. Cast: ' + (cast || 'Main character');
         });
       }
 
