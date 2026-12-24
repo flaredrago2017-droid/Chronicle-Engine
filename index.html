@@ -939,7 +939,10 @@
         if (showAtt && attN) attN.textContent = pendingAttachment.name;
       }
 
-      function renderChatStream() {
+      function renderChatStream(keepPlace) {
+        // keepPlace: stay where the reader is instead of jumping to the end.
+        const box = document.getElementById('chatStream');
+        const place = box ? box.scrollTop : 0;
         const inst = getActiveInstance();
         const stream = document.getElementById('chatStream');
         if (!inst || !stream) return;
@@ -1018,7 +1021,8 @@
             generateAiTurn('', false, { msg: old, index: at });
           });
         }
-        scrollChatToBottom();
+        if (!keepPlace) scrollChatToBottom();
+        else if (box) box.scrollTop = place;
       }
 
       function openEditMessageModal(msgId) {
@@ -1288,7 +1292,6 @@
                     targetMsg.text = basePrefixText + out;
                     if (liveEl) {
                       liveEl.textContent = out;
-                      scrollChatToBottom();
                     }
                   }
                 } catch (parseErr) {}
@@ -1315,7 +1318,7 @@
           targetMsg.summary = makeSummary20(targetMsg.text);
           inst.updatedAt = new Date().toISOString();
           saveState();
-          renderChatStream();
+          renderChatStream(true);
           showToast('Chapter generated');
         } catch (err) {
           if (err && err.name === 'AbortError') {
@@ -1323,7 +1326,7 @@
               targetMsg.summary = makeSummary20(targetMsg.text);
               inst.updatedAt = new Date().toISOString();
               saveState();
-              renderChatStream();
+              renderChatStream(true);
               showToast('Generation stopped (kept text so far)');
             } else {
               inst.messages = inst.messages.filter(function (m) { return m.id !== targetMsg.id; });
